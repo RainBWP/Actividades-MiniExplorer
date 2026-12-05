@@ -36,5 +36,32 @@ BEGIN
     END
 END
 
+/* Modo maestro (Ctrl+Shift+M). Textos, colores, fuentes y botones RainBW se ponen en main.c */
+IDD_PIN DIALOGEX 0, 0, 200, 90
+STYLE DS_MODALFRAME | DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+FONT 10, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "", IDC_PIN_ETIQ, 12, 10, 176, 12
+    EDITTEXT        IDC_PIN_EDIT, 12, 24, 176, 16, ES_PASSWORD | ES_AUTOHSCROLL | WS_TABSTOP
+    LTEXT           "", IDC_PIN_MSG, 12, 44, 176, 10
+    CONTROL         "", IDOK, "Button", BS_OWNERDRAW | WS_TABSTOP, 30, 58, 74, 24
+    CONTROL         "", IDCANCEL, "Button", BS_OWNERDRAW | WS_TABSTOP, 114, 58, 74, 24
+END
+
+IDD_MAESTRO DIALOGEX 0, 0, 360, 304
+STYLE DS_MODALFRAME | DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+FONT 10, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "", IDC_M_INFO, 10, 8, 340, 12
+    CONTROL         "", IDC_M_LISTA, "SysListView32",
+                    LVS_REPORT | LVS_SINGLESEL | LVS_NOSORTHEADER | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP,
+                    10, 24, 340, 162
+    CONTROL         "", IDC_M_SALTAR, "Button", BS_OWNERDRAW | WS_TABSTOP, 10, 194, 110, 24
+    CONTROL         "", IDC_M_VER, "Button", BS_OWNERDRAW | WS_TABSTOP, 126, 194, 108, 24
+    CONTROL         "", IDC_M_REINICIAR, "Button", BS_OWNERDRAW | WS_TABSTOP, 240, 194, 110, 24
+    LTEXT           "", IDC_M_CLAVE, 10, 226, 252, 72
+    CONTROL         "", IDCANCEL, "Button", BS_OWNERDRAW | WS_TABSTOP, 270, 272, 80, 24
+END
+
 /* Fuentes opcionales: build.bat genera build/fuentes_gen.rc (vacío si no hay fonts/SofiaSans*.ttf) */
 #include "fuentes_gen.rc"

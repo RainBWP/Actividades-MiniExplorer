@@ -263,14 +263,12 @@ static void Reto_Siguiente(void)
     else Ir_Resultados();
 }
 
-#ifdef DEV
-/* F9 en DEV (y luego el modo maestro): el puzzle queda como saltado y da la letra */
+/* Modo maestro (y F9 en DEV): el puzzle queda como saltado y da la letra */
 static void Reto_Saltar(void)
 {
     if (g.pantalla != PANT_PUZZLE || g.resuelto) return;
     Reto_Acierto(EST_SALTADO);
 }
-#endif
 
 static void AbrirCaso(void)
 {
@@ -396,6 +394,232 @@ static void Tic(void)
     }
     if (g.actual == 13 && seg % 5 == 0) Proceso_Lanzar();
     if (++cuenta >= 30) { cuenta = 0; Guardar(); }
+}
+
+/* ================= Modo maestro (Ctrl+Shift+M) ================= */
+
+enum { M_NADA, M_SALTAR, M_REINICIAR };    /* lo que se hace al cerrar el diálogo */
+
+static BOOL HayAlumno(void) { return g.pantalla != PANT_INICIO && g.nombre[0]; }
+static BOOL PuedeSaltar(void) { return g.pantalla == PANT_PUZZLE && !g.resuelto; }
+
+static BOOL CALLBACK FuenteHijo(HWND h, LPARAM l)
+{
+    (void)l;
+    int id = GetDlgCtrlID(h);
+    SendMessageW(h, WM_SETFONT, (WPARAM)(id == IDC_M_CLAVE || id == IDC_M_INFO ? ui.fDlgB : ui.fDlg), TRUE);
+    return TRUE;
+}
+
+/* Estilo RainBW común: fuentes, botones owner-draw, ícono y barra de título según el tema */
+static void Dialogo_Preparar(HWND d, const int *botones, const WCHAR *const *textos, int n)
+{
+    EnumChildWindows(d, FuenteHijo, 0);
+    for (int i = 0; i < n; i++) {
+        HWND b = GetDlgItem(d, botones[i]);
+        SetWindowTextW(b, textos[i]);
+        Ui_PrepararBoton(b, FALSE);
+    }
+    SetWindowTextW(d, T_M_TITULO);
+    if (ui.iconoChico) SendMessageW(d, WM_SETICON, ICON_SMALL, (LPARAM)ui.iconoChico);
+    Ui_AplicarTema(d);
+}
+
+/* Colores y botones de los diálogos (mismo estilo que Busca la Llave) */
+static INT_PTR Dialogo_Colores(UINT m, WPARAM w, LPARAM l, BOOL *hecho)
+{
+    *hecho = TRUE;
+    switch (m) {
+    case WM_DRAWITEM:       Ui_DibujarBoton((const DRAWITEMSTRUCT *)l); return TRUE;
+    case WM_CTLCOLORDLG:    return (INT_PTR)ui.brFondo;
+    case WM_CTLCOLORSTATIC:
+    case WM_CTLCOLOREDIT:   return (INT_PTR)Ui_ColorEdit((HDC)w);
+    }
+    *hecho = FALSE;
+    return FALSE;
+}
+
+static INT_PTR CALLBACK PinProc(HWND d, UINT m, WPARAM w, LPARAM l)
+{
+    BOOL hecho;
+    INT_PTR r = Dialogo_Colores(m, w, l, &hecho);
+    if (hecho) return r;
+    switch (m) {
+    case WM_INITDIALOG: {
+        static const int ids[2] = { IDOK, IDCANCEL };
+        static const WCHAR *const txt[2] = { T_PIN_ENTRAR, T_PIN_CANCELAR };
+        Dialogo_Preparar(d, ids, txt, 2);
+        SetDlgItemTextW(d, IDC_PIN_ETIQ, T_PIN_ETIQ);
+        SendDlgItemMessageW(d, IDC_PIN_EDIT, EM_SETLIMITTEXT, 16, 0);
+        return TRUE;
+    }
+    case WM_COMMAND:
+        if (LOWORD(w) == IDOK) {
+            WCHAR pin[32];
+            GetDlgItemTextW(d, IDC_PIN_EDIT, pin, N(pin));
+            Cad_Recortar(pin);
+            if (Cad_IgualSinMayus(pin, PIN_MAESTRO)) { EndDialog(d, 1); return TRUE; }
+            SetDlgItemTextW(d, IDC_PIN_MSG, T_PIN_MAL);
+            SetDlgItemTextW(d, IDC_PIN_EDIT, L"");
+            SetFocus(GetDlgItem(d, IDC_PIN_EDIT));
+            return TRUE;
+        }
+        if (LOWORD(w) == IDCANCEL) { EndDialog(d, 0); return TRUE; }
+        break;
+    }
+    return FALSE;
+}
+
+/* Tabla de los 21 retos: # · puzzle · tiempo · pistas · fallos · estado */
+static void Maestro_Llenar(HWND lv)
+{
+    static const WCHAR *const cab[6] = { L"#", T_COL_PUZZLE, T_COL_TIEMPO, T_COL_PISTAS, T_COL_FALLOS, T_COL_ESTADO };
+    static const int ancho[6] = { 8, 36, 14, 13, 13, 16 };   /* porcentaje del ancho */
+    RECT rc;
+    GetClientRect(lv, &rc);
+    int util = rc.right - GetSystemMetrics(SM_CXVSCROLL);
+    ListView_SetExtendedListViewStyle(lv, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+    ListView_SetBkColor(lv, ui.t.fondo);
+    ListView_SetTextBkColor(lv, ui.t.fondo);
+    ListView_SetTextColor(lv, ui.t.texto);
+    for (int c = 0; c < 6; c++) {
+        LVCOLUMNW col = { LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM, 0, util * ancho[c] / 100, (LPWSTR)cab[c], 0, c, 0, 0, 0, 0, 0 };
+        ListView_InsertColumn(lv, c, &col);
+    }
+    for (int id = 1; id <= NUM_RETOS; id++) {
+        const Registro *r = &g.reg[id];
+        WCHAR v[6][64];
+        if (id >= PUZ_B1) StringCchPrintfW(v[0], 64, L"b%d", id - PUZ_B1 + 1);
+        else StringCchPrintfW(v[0], 64, L"%d", id);
+        Cad_Copiar(v[1], 64, Puzzle_Titulo(id));
+        FormatoTiempo(r->seg, v[2], 64);
+        StringCchPrintfW(v[3], 64, L"%d", ((r->pistas & 1) ? 1 : 0) + ((r->pistas & 2) ? 1 : 0));
+        StringCchPrintfW(v[4], 64, L"%d", r->fallos);
+        Cad_Copiar(v[5], 64, r->estado == EST_RESUELTO ? T_EST_RESUELTO : r->estado == EST_SALTADO ? T_BONUS_SALTADO : T_PENDIENTE);
+        LVITEMW it;
+        ZeroMemory(&it, sizeof it);
+        it.mask = LVIF_TEXT;
+        it.iItem = id - 1;
+        it.pszText = v[0];
+        int fila = ListView_InsertItem(lv, &it);
+        for (int c = 1; c < 6; c++) ListView_SetItemText(lv, fila, c, v[c]);
+    }
+    if (g.actual >= 1) {                       /* marca el reto actual */
+        ListView_SetItemState(lv, g.actual - 1, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        ListView_EnsureVisible(lv, g.actual - 1, FALSE);
+    }
+}
+
+static void Maestro_VerClave(HWND d)
+{
+    WCHAR clave[200], quien[16], t[300];
+    if (g.actual == 11) {
+        Puzzle_Mapeo11(clave, N(clave));
+        StringCchPrintfW(t, N(t), T_M_MAPEO_FMT, clave);
+    } else {
+        Puzzle_ClaveMostrable(g.actual, clave, N(clave));
+        if (g.actual >= PUZ_B1) StringCchPrintfW(quien, N(quien), L"b%d", g.actual - PUZ_B1 + 1);
+        else if (g.actual == PUZ_META) Cad_Copiar(quien, N(quien), Puzzle_Titulo(PUZ_META));
+        else StringCchPrintfW(quien, N(quien), L"%d", g.actual);
+        StringCchPrintfW(t, N(t), T_M_CLAVE_FMT, quien, clave);
+    }
+    SetDlgItemTextW(d, IDC_M_CLAVE, t);
+}
+
+static INT_PTR CALLBACK MaestroProc(HWND d, UINT m, WPARAM w, LPARAM l)
+{
+    BOOL hecho;
+    INT_PTR r = Dialogo_Colores(m, w, l, &hecho);
+    if (hecho) return r;
+    switch (m) {
+    case WM_INITDIALOG: {
+        static const int ids[4] = { IDC_M_SALTAR, IDC_M_VER, IDC_M_REINICIAR, IDCANCEL };
+        static const WCHAR *const txt[4] = { T_M_SALTAR, T_M_VER, T_M_REINICIAR, T_M_CERRAR };
+        Dialogo_Preparar(d, ids, txt, 4);
+        WCHAR donde[64], info[160];
+        if (!HayAlumno()) {
+            Cad_Copiar(info, N(info), T_M_SIN_ALUMNO);
+        } else {
+            if (g.pantalla == PANT_RESULTADOS) Cad_Copiar(donde, N(donde), T_M_EN_RES);
+            else if (g.pantalla == PANT_BONUS) Cad_Copiar(donde, N(donde), T_M_EN_LISTA);
+            else if (g.actual == PUZ_META) Cad_Copiar(donde, N(donde), T_M_EN_META);
+            else if (g.actual >= PUZ_B1) StringCchPrintfW(donde, N(donde), T_M_EN_BONUS_FMT, g.actual - PUZ_B1 + 1);
+            else StringCchPrintfW(donde, N(donde), T_M_EN_PUZZLE, g.actual);
+            StringCchPrintfW(info, N(info), T_M_INFO_FMT, g.nombre, donde);
+            Maestro_Llenar(GetDlgItem(d, IDC_M_LISTA));
+        }
+        SetDlgItemTextW(d, IDC_M_INFO, info);
+        EnableWindow(GetDlgItem(d, IDC_M_LISTA), HayAlumno());
+        EnableWindow(GetDlgItem(d, IDC_M_SALTAR), HayAlumno() && PuedeSaltar());
+        EnableWindow(GetDlgItem(d, IDC_M_VER), HayAlumno() && g.pantalla == PANT_PUZZLE);
+        EnableWindow(GetDlgItem(d, IDC_M_REINICIAR), HayAlumno());
+        (void)l;
+        SetFocus(GetDlgItem(d, IDCANCEL));
+        return FALSE;                          /* el foco ya se puso */
+    }
+    case WM_COMMAND:
+        switch (LOWORD(w)) {
+        case IDC_M_SALTAR:
+            if (HayAlumno() && PuedeSaltar()) EndDialog(d, M_SALTAR);
+            return TRUE;
+        case IDC_M_VER:
+            if (HayAlumno() && g.pantalla == PANT_PUZZLE) Maestro_VerClave(d);
+            return TRUE;
+        case IDC_M_REINICIAR: {
+            WCHAR t[200];
+            if (!HayAlumno()) return TRUE;
+            StringCchPrintfW(t, N(t), T_M_CONFIRMA_FMT, g.nombre);
+            if (MessageBoxW(d, t, T_M_TITULO, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES)
+                EndDialog(d, M_REINICIAR);
+            return TRUE;
+        }
+        case IDCANCEL:
+            EndDialog(d, M_NADA);
+            return TRUE;
+        }
+        break;
+    case WM_NOTIFY: {
+        /* El reto actual (fila seleccionada) va invertido, no con el gris del sistema */
+        NMLVCUSTOMDRAW *cd = (NMLVCUSTOMDRAW *)l;
+        if (cd->nmcd.hdr.idFrom != IDC_M_LISTA || cd->nmcd.hdr.code != NM_CUSTOMDRAW) break;
+        LRESULT res = CDRF_DODEFAULT;
+        if (cd->nmcd.dwDrawStage == CDDS_PREPAINT) res = CDRF_NOTIFYITEMDRAW;
+        else if (cd->nmcd.dwDrawStage == CDDS_ITEMPREPAINT) {
+            BOOL sel = ListView_GetItemState(cd->nmcd.hdr.hwndFrom, (int)cd->nmcd.dwItemSpec, LVIS_SELECTED) != 0;
+            cd->nmcd.uItemState &= ~(UINT)(CDIS_SELECTED | CDIS_FOCUS);
+            cd->clrText = sel ? ui.t.fondo : ui.t.texto;
+            cd->clrTextBk = sel ? ui.t.texto : ui.t.fondo;
+        }
+        SetWindowLongPtrW(d, DWLP_MSGRESULT, res);
+        return TRUE;
+    }
+    }
+    return FALSE;
+}
+
+/* Reiniciar alumno: borra lo que creó la app y su avance, y vuelve al inicio */
+static void Alumno_Reiniciar(void)
+{
+    HINSTANCE hInst = g.hInst;
+    HWND hwnd = g.hwnd;
+    Limpieza_Ejecutar();
+    Progreso_Borrar();
+    ZeroMemory(&g, sizeof g);
+    g.hInst = hInst;
+    g.hwnd = hwnd;
+    g.limpiezaPendientes = -1;
+    g.pantalla = PANT_INICIO;
+    SetWindowTextW(ui.hEditNombre, L"");
+    Refrescar();
+    SetFocus(ui.hEditNombre);
+}
+
+static void AbrirModoMaestro(void)
+{
+    if (DialogBoxParamW(g.hInst, MAKEINTRESOURCEW(IDD_PIN), g.hwnd, PinProc, 0) != 1) return;
+    INT_PTR r = DialogBoxParamW(g.hInst, MAKEINTRESOURCEW(IDD_MAESTRO), g.hwnd, MaestroProc, 0);
+    if (r == M_SALTAR) Reto_Saltar();
+    else if (r == M_REINICIAR) Alumno_Reiniciar();
 }
 
 /* ================= Ventana principal ================= */
@@ -539,6 +763,8 @@ static BOOL PreTraducir(const MSG *m)
 {
     if (m->message != WM_KEYDOWN) return FALSE;
     if (m->hwnd != g.hwnd && !IsChild(g.hwnd, m->hwnd)) return FALSE;
+    BOOL ctrl = GetKeyState(VK_CONTROL) < 0, shift = GetKeyState(VK_SHIFT) < 0, alt = GetKeyState(VK_MENU) < 0;
+    if (ctrl && shift && !alt && m->wParam == 'M') { AbrirModoMaestro(); return TRUE; }
 #ifdef DEV
     if (m->wParam == VK_F9) { Reto_Saltar(); return TRUE; }
 #endif
