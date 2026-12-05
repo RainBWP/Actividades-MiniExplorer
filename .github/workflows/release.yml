@@ -1,4 +1,4 @@
-# Compila Detective Digital en Windows y lo publica en Releases como v1.0.
+# Compila Detective Digital en Windows y lo publica en Releases como v1.1.
 # Se ejecuta en cada push a main (o master) y también a mano desde la pestaña Actions.
 name: compilar y publicar
 
@@ -14,12 +14,12 @@ permissions:
   contents: write          # para mover la etiqueta y publicar el release
 
 concurrency:
-  group: release-v1.0      # nunca dos publicaciones al mismo tiempo
+  group: release-v1.1      # nunca dos publicaciones al mismo tiempo
   cancel-in-progress: false
 
 env:
-  VERSION: v1.0
-  TITULO: Detective Digital 1.0
+  VERSION: v1.1
+  TITULO: Detective Digital 1.1
 
 jobs:
   compilar:
@@ -72,7 +72,7 @@ jobs:
           echo "" >> notas.md
           echo "Compilado automáticamente desde el commit ${GITHUB_SHA::7}." >> notas.md
 
-          # La etiqueta v1.0 siempre apunta a la última versión compilada
+          # La etiqueta v1.1 siempre apunta a la última versión compilada
           git tag -f "$VERSION"
           git push -f origin "refs/tags/$VERSION"
 

@@ -4,7 +4,7 @@ App de Windows para la clase de computación (módulo Windows 10). El alumno res
 
 ## Descargar
 
-La versión lista para usar está en **Releases** (`DetectiveDigital.exe`). GitHub la compila sola con cada push a `main` ([.github/workflows/release.yml](.github/workflows/release.yml)) y la publica como **v1.0**. También se puede lanzar a mano desde la pestaña **Actions** → "compilar y publicar" → **Run workflow**.
+La versión lista para usar está en **Releases** (`DetectiveDigital.exe`). GitHub la compila sola con cada push a `main` ([.github/workflows/release.yml](.github/workflows/release.yml)) y la publica como **v1.1** (la v1.0 queda en Releases como versión anterior). También se puede lanzar a mano desde la pestaña **Actions** → "compilar y publicar" → **Run workflow**.
 
 ## Compilar
 
