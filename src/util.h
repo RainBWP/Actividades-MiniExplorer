@@ -1,0 +1,31 @@
+/* util.h - Utilidades: azar, hashes, cadenas, normalización, rutas, archivos y BMP */
+#ifndef UTIL_H
+#define UTIL_H
+
+/* ---------- Azar (BCryptGenRandom) ---------- */
+void  Azar_Bytes(void *buf, ULONG n);
+UINT  Azar(UINT n);                                        /* 0..n-1 */
+int   AzarRango(int a, int b);                             /* a..b */
+void  Barajar(int *v, int n);
+
+/* ---------- Hashes ---------- */
+BOOL  Md5Bytes(const BYTE *datos, ULONG n, BYTE dig[16]);
+void  Md5Hex(const BYTE dig[16], WCHAR hex[33]);           /* 32 hex en minúsculas */
+BOOL  Md5Archivo(const WCHAR *ruta, WCHAR hex[33]);
+DWORD Crc32(const BYTE *datos, size_t n, DWORD crc);       /* crc inicial 0 */
+
+/* ---------- Cadenas ---------- */
+void  Cad_Copiar(WCHAR *dst, size_t cap, const WCHAR *src);
+void  Cad_Recortar(WCHAR *s);
+BOOL  Cad_IgualSinMayus(const WCHAR *a, const WCHAR *b);
+void  NormalizarClave(const WCHAR *in, WCHAR *out, size_t cap);   /* DESIGN.md §4 */
+BOOL  EsNumero(const WCHAR *s);                                   /* solo dígitos (y no vacío) */
+BOOL  NombreParaArchivo(const WCHAR *in, WCHAR *out, size_t cap); /* FALSE si quedan menos de 2 */
+void  FormatoTiempo(DWORD seg, WCHAR *out, size_t cap);           /* "mm:ss" o "h:mm:ss" */
+void  Formatear(const WCHAR *plantilla, const WCHAR *a0, const WCHAR *a1, WCHAR *out, size_t cap); /* {0} {1} */
+
+/* ---------- Rutas ---------- */
+BOOL  Ruta_Unir(WCHAR *out, const WCHAR *carpeta, const WCHAR *nombre);
+BOOL  Ruta_Conocida(const KNOWNFOLDERID *id, WCHAR *ruta, WCHAR *mostrar); /* ruta real y nombre del Explorador */
+
+#endif

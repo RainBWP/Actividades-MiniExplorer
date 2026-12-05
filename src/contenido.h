@@ -1,0 +1,226 @@
+/* contenido.h - TODOS los textos de la app (ya en minúsculas), contraseñas, pistas y "¿sabías que?".
+   En instrucciones y pistas, *asteriscos* = chip resaltado; {0} y {1} = nombres reales del puzzle. */
+#ifndef CONTENIDO_H
+#define CONTENIDO_H
+
+/* ---------- Modo maestro y datos fijos ---------- */
+#define PIN_MAESTRO      L"CCLE2026"
+#define CLAVE_PROCESO    L"FARO"
+#define SAL_PROGRESO     L"RainBW-DetectiveDigital-CCLE"
+#define MARCA_RESULTADO  L"Detective Digital · resultado"
+
+/* Colores de las imágenes de evidencia (no son UI: DESIGN.md §10) */
+#define EVID_BLANCO      RGB(255, 255, 255)
+#define EVID_NEGRO       RGB(0, 0, 0)
+#define EVID_FANTASMA    RGB(250, 250, 250)
+
+/* ---------- Inicio ---------- */
+#define T_KICKER_INICIO   L"clase de computación · windows 10"
+#define T_SUB_INICIO      L"16 casos para resolver con las herramientas de windows"
+#define T_ESCRIBE_NOMBRE  L"escribe tu nombre"
+#define T_AYUDA_NOMBRE    L"tu nombre y apellido"
+#define T_EMPEZAR         L"empezar"
+#define T_COMO_SE_JUEGA   L"cómo se juega"
+#define T_PASO1_T         L"1. investiga"
+#define T_PASO1           L"lee cada caso y usa el explorador y las apps de windows."
+#define T_PASO2_T         L"2. escribe la contraseña"
+#define T_PASO2           L"cuando la encuentres, escríbela y presiona comprobar."
+#define T_PASO3_T         L"3. junta letras"
+#define T_PASO3           L"cada caso te da una letra; al final forman una frase."
+#define T_NOTA_PISTAS     L"si te atoras, las pistas se activan a los 5 y a los 10 minutos."
+#define T_NOTA_GUARDA     L"tu avance se guarda solo: puedes cerrar y seguir otro día."
+#define T_FALTA_NOMBRE_T  L"falta tu nombre"
+#define T_FALTA_NOMBRE    L"escribe tu nombre (al menos 2 letras) para empezar."
+
+/* ---------- Tabla de puzzles (solo puzzles.c define CONTENIDO_TABLAS) ---------- */
+#ifdef CONTENIDO_TABLAS
+
+typedef struct {
+    const WCHAR *titulo;       /* subtítulo del header y nombre en tablas */
+    const WCHAR *instr;        /* con *chips*; {0} y {1} = nombres reales */
+    const WCHAR *pista[2];
+    const WCHAR *sabias;       /* NULL en la meta y en los bonus */
+    WCHAR        letra;        /* 0 en la meta y en los bonus */
+    const WCHAR *clave;        /* NULL si es dinámica (5, 11, B3, B4) */
+} TextoPuzzle;
+
+static const TextoPuzzle k_puz[NUM_RETOS + 1] = {
+    { L"", L"", { L"", L"" }, NULL, 0, NULL },
+
+    /* ----- Acto 1: Explorador y Bloc de notas ----- */
+    { L"hasta el fondo",
+      L"abre *{0}*. la contraseña está escondida en algún lugar del archivo.",
+      { L"no todo está al principio.",
+        L"*ctrl+fin* te lleva directo al final del archivo." },
+      L"ctrl+inicio y ctrl+fin funcionan en casi cualquier programa: word, el navegador, excel. "
+      L"te ahorran mucho scroll.",
+      L'D', L"ABISMO" },
+
+    { L"horizonte",
+      L"abre *{0}*. parece que no dice nada... ¿o sí?",
+      { L"hay algo más allá de lo que alcanzas a ver.",
+        L"en el bloc de notas: *formato* \x203A *ajuste de línea*." },
+      L"el ajuste de línea hace que el texto largo se acomode al ancho de la ventana en vez de seguir "
+      L"de largo hacia la derecha.",
+      L'E', L"HORIZONTE" },
+
+    { L"sombras",
+      L"en la carpeta del caso hay una carpeta que no quiere que la veas.",
+      { L"algunas carpetas no se ven a simple vista.",
+        L"en el explorador: *vista* \x203A activa *elementos ocultos*." },
+      L"windows esconde muchas carpetas del sistema para que nadie las borre por accidente. "
+      L"por eso están ocultas por defecto.",
+      L'T', L"SOMBRA" },
+
+    { L"aguja en el pajar",
+      L"en *{0}* está la contraseña justo después de la palabra *clave:* (no hace falta leerlo todo).",
+      { L"no lo leas, búscalo.",
+        L"presiona *ctrl+b* (o *ctrl+f*) y escribe *clave:*" },
+      L"ctrl+f (o ctrl+b en algunos programas en español) busca texto en casi cualquier programa, "
+      L"incluso en páginas web.",
+      L'E', L"BRUJULA" },
+
+    { L"conoce tu pc",
+      L"la contraseña es el nombre de esta computadora.",
+      { L"búscalo en *configuración* \x203A *sistema*.",
+        L"al final del menú: *acerca de* \x203A *nombre del dispositivo*." },
+      L"cada computadora en una red tiene un nombre. así se distinguen entre ellas, por ejemplo al "
+      L"compartir archivos o impresoras.",
+      L'C', NULL },
+
+    /* ----- Acto 2: Propiedades y renombrar ----- */
+    { L"evidencia corrupta",
+      L"*{0}* no se puede abrir. alguien le cambió algo al nombre.",
+      { L"windows no sabe con qué programa abrirlo.",
+        L"activa *vista* \x203A *extensiones de nombre de archivo* y cámbiala a *.bmp*." },
+      L"la extensión (.txt, .bmp, .mp3) le dice a windows con qué programa abrir un archivo. si la "
+      L"cambias mal, el archivo no se daña, pero windows ya no sabe qué hacer con él.",
+      L'T', L"TORMENTA" },
+
+    { L"viaje en el tiempo",
+      L"*{0}* es más vieja de lo que parece. la contraseña es el año en que se modificó.",
+      { L"los archivos guardan cuándo fueron creados y modificados.",
+        L"*clic derecho* \x203A *propiedades*." },
+      L"cuando copias un archivo, windows le pone fecha de creación nueva, pero conserva la de "
+      L"modificación.",
+      L'I', L"1998" },
+
+    { L"en orden",
+      L"en la carpeta *{0}*, la primera letra de cada archivo forma una palabra si los acomodas en el "
+      L"orden en que fueron modificados.",
+      { L"usa la vista *detalles*.",
+        L"ordena por *fecha de modificación*, del más viejo al más nuevo." },
+      L"puedes ordenar los archivos por nombre, fecha, tipo o tamaño dando clic en el encabezado de "
+      L"cada columna. un segundo clic invierte el orden.",
+      L'V', L"MARIPOSA" },
+
+    { L"ceros y unos",
+      L"en *{0}* hay un mensaje interceptado. la contraseña es ese número escrito en decimal.",
+      { L"es un número en binario, el idioma de las computadoras.",
+        L"*calculadora* \x203A menú \x203A *programador* \x203A selecciona *bin* y escribe el número." },
+      L"las computadoras guardan todo con ceros y unos (bits). 8 bits forman un byte.",
+      L'E', L"90" },
+
+    { L"ruido",
+      L"*{0}* llegó con interferencia. quita el ruido y aparecerá la contraseña.",
+      { L"sobra una letra que se repite mucho.",
+        L"en el bloc de notas: *ctrl+h*, reemplaza *x* por nada." },
+      L"reemplazar (ctrl+h) cambia todas las coincidencias de una vez. en word funciona igual y ahorra "
+      L"muchísimo tiempo.",
+      L'D', L"MURCIELAGO" },
+
+    { L"ordena el archivo",
+      L"renombra las 5 fotos de *{0}* como *Viaje_01.bmp*, *Viaje_02.bmp*... según el número que tiene "
+      L"cada una. cuando termines presiona *revisar*.",
+      { L"*f2* sirve para renombrar rápido.",
+        L"no borres el *.bmp* del final; si las extensiones están ocultas, no lo escribas." },
+      L"si seleccionas varios archivos y presionas f2, windows les pone el mismo nombre con números: "
+      L"viaje (1), viaje (2)...",
+      L'I', NULL },
+
+    /* ----- Acto 3: Apps de Windows ----- */
+    { L"fantasma",
+      L"*{0}* parece una hoja vacía, pero esconde algo.",
+      { L"ábrela con *paint*.",
+        L"usa la *cubeta de relleno* con un color oscuro sobre el fondo." },
+      L"la cubeta solo rellena los píxeles que son exactamente del mismo color. por eso aparecen las "
+      L"letras, aunque a simple vista no se distingan.",
+      L'G', L"FANTASMA" },
+
+    { L"proceso secreto",
+      L"la app dejó un proceso trabajando en segundo plano. su contraseña está en cómo fue iniciado.",
+      { L"*ctrl+shift+esc* abre el administrador de tareas. ve a la pestaña *detalles*.",
+        L"*clic derecho* en los encabezados \x203A *seleccionar columnas* \x203A activa *línea de comandos*." },
+      L"muchos programas, como chrome, abren varias copias de sí mismos en segundo plano. por eso a "
+      L"veces ves el mismo programa muchas veces en el administrador de tareas.",
+      L'I', CLAVE_PROCESO },
+
+    { L"rescate",
+      L"alguien borró *{0}* de la carpeta del caso. recupéralo.",
+      { L"lo borrado no siempre desaparece de inmediato.",
+        L"abre la *papelera de reciclaje*, *clic derecho* en el archivo \x203A *restaurar*." },
+      L"lo que borras va a la papelera y se puede recuperar. shift+supr lo borra directo, sin pasar "
+      L"por la papelera.",
+      L'T', L"RESCATE" },
+
+    { L"¿qué día fue?",
+      L"*{0}* se escribió un día especial. la contraseña es el día de la semana en que se modificó.",
+      { L"mira la fecha en *propiedades*.",
+        L"da clic en la fecha y hora de la barra de tareas para ver el calendario y navega hasta esa fecha." },
+      L"el calendario de la barra de tareas se abre con un clic en el reloj y puedes moverte por meses "
+      L"y años.",
+      L'A', L"JUEVES" },
+
+    /* ----- Final ----- */
+    { L"el caso completo",
+      L"último caso: *{0}* tiene la primera pista. usa todo lo que aprendiste.",
+      { L"empieza como en el puzzle 6, después piensa en los puzzles 3 y 9.",
+        L"renombra a *.bmp*, muestra ocultos, ordena *{1}* por *tamaño* y convierte el binario con la "
+        L"*calculadora*." },
+      L"los investigadores digitales usan exactamente estas herramientas: extensiones, archivos "
+      L"ocultos, propiedades y fechas.",
+      L'L', L"100" },
+
+    { L"meta",
+      L"con tus 16 letras se forma la frase final. son dos palabras.",
+      { L"la primera palabra es lo que has sido todo este tiempo.",
+        L"la segunda tiene que ver con las computadoras." },
+      NULL, 0, L"DETECTIVE DIGITAL" },
+
+    /* ----- Bonus ----- */
+    { L"espejo",
+      L"abre *{0}*. en el navegador dice que no hay nada... ¿será cierto?",
+      { L"lo que ves en el navegador no es todo lo que hay.",
+        L"*clic derecho* \x203A *abrir con* \x203A *bloc de notas* (o *ctrl+u* en el navegador)." },
+      NULL, 0, L"ESPEJO" },
+
+    { L"mitades",
+      L"la contraseña quedó partida en dos imágenes: *{0}* y *{1}*.",
+      { L"cada imagen tiene una parte.",
+        L"abre las dos y acomódalas lado a lado con *windows + flecha izquierda/derecha*." },
+      NULL, 0, L"GIRASOL" },
+
+    { L"suma de bytes",
+      L"suma el tamaño exacto en bytes de los 3 archivos de *{0}*.",
+      { L"en *propiedades* aparece el tamaño exacto entre paréntesis.",
+        L"usa la *calculadora* para sumar." },
+      NULL, 0, NULL },
+
+    { L"cerebro de la pc",
+      L"¿cuántos procesadores lógicos tiene esta computadora?",
+      { L"*administrador de tareas* \x203A *rendimiento* \x203A *cpu*.",
+        L"busca *procesadores lógicos* abajo a la derecha." },
+      NULL, 0, NULL },
+};
+
+/* Puzzle 14 cuando la Papelera no está disponible */
+static const WCHAR k_instr14b[] =
+    L"*{0}* se escondió dentro de la carpeta *{1}* del caso. encuéntralo.";
+static const WCHAR *k_pistas14b[2] = {
+    L"algunos archivos no se ven a simple vista.",
+    L"en el explorador: *vista* \x203A activa *elementos ocultos*."
+};
+
+#endif /* CONTENIDO_TABLAS */
+
+#endif

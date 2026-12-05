@@ -1,0 +1,40 @@
+/* recursos.rc - Ícono, manifiesto, versión y fuentes.
+   windres se ejecuta desde la raíz del repo: las rutas son relativas a ella. */
+#pragma code_page(65001)
+#include <winresrc.h>
+#include "recursos.h"
+
+/* Manifiesto: estilos visuales (comctl32 v6), DPI por monitor V2 y asInvoker */
+1 24 "src/app.manifest"
+
+IDI_APP ICON "src/lupa.ico"
+
+1 VERSIONINFO
+FILEVERSION     1,0,0,0
+PRODUCTVERSION  1,0,0,0
+FILEFLAGSMASK   0x3fL
+FILEFLAGS       0x0L
+FILEOS          0x40004L
+FILETYPE        0x1L
+FILESUBTYPE     0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080a04b0"
+        BEGIN
+            VALUE "FileDescription",  "Detective Digital"
+            VALUE "FileVersion",      "1.0.0.0"
+            VALUE "InternalName",     "DetectiveDigital"
+            VALUE "OriginalFilename", "DetectiveDigital.exe"
+            VALUE "ProductName",      "Detective Digital"
+            VALUE "ProductVersion",   "1.0.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x080a, 1200
+    END
+END
+
+/* Fuentes opcionales: build.bat genera build/fuentes_gen.rc (vacío si no hay fonts/SofiaSans*.ttf) */
+#include "fuentes_gen.rc"
