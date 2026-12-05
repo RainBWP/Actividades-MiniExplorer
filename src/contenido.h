@@ -344,6 +344,13 @@ static const WCHAR *k_p11nombre[5] = {
 };
 #define P11_DESTINO  L"Viaje_%02d.bmp"
 
+/* Puzzle 12, 14 y 15 */
+#define P12_TEXTO     L"FANTASMA"
+#define RESCATE_TEXTO L"Contraseña: RESCATE\n"
+#define DIARIO_TEXTO  L"Querido diario:\n\nHoy fue un día especial. En la escuela celebramos el día de pi y " \
+                      L"llevamos pasteles redondos. Mi amiga Sofía ganó el concurso de memoria: recitó 40 " \
+                      L"decimales sin equivocarse.\n\nEn la tarde llovió y nos quedamos jugando dominó.\n"
+
 /* Puzzle 14 cuando la Papelera no está disponible */
 static const WCHAR k_instr14b[] =
     L"*{0}* se escondió dentro de la carpeta *{1}* del caso. encuéntralo.";

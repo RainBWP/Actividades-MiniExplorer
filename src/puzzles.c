@@ -176,15 +176,21 @@ static BOOL CrearCarpeta(int id, int k, const WCHAR *padre, const WCHAR *base, D
     return FALSE;
 }
 
-/* Texto de archivo: UTF-8 con BOM y CRLF */
-static BOOL CrearTexto(int id, int k, const WCHAR *carpeta, const WCHAR *base, const WCHAR *texto, DWORD atrib)
+/* Texto de archivo: UTF-8 con BOM y CRLF ('P' en el manifiesto si va a la Papelera) */
+static BOOL CrearTextoTipo(int id, int k, const WCHAR *carpeta, const WCHAR *base, const WCHAR *texto, DWORD atrib,
+                           WCHAR tipo)
 {
     BYTE *u = NULL;
     int n = Utf8ConBom(texto, &u);
     if (n < 0) return FALSE;
-    BOOL ok = CrearArchivo(id, k, carpeta, base, u, (DWORD)n, atrib, L'A');
+    BOOL ok = CrearArchivo(id, k, carpeta, base, u, (DWORD)n, atrib, tipo);
     HeapFree(GetProcessHeap(), 0, u);
     return ok;
+}
+
+static BOOL CrearTexto(int id, int k, const WCHAR *carpeta, const WCHAR *base, const WCHAR *texto, DWORD atrib)
+{
+    return CrearTextoTipo(id, k, carpeta, base, texto, atrib, L'A');
 }
 
 #define AL_AZAR(lista) (lista)[Azar((UINT)N(lista))]
@@ -466,6 +472,58 @@ void Puzzle_Mapeo11(WCHAR *out, size_t cap)
     }
 }
 
+/* ================= Acto 3 ================= */
+
+/* Letras casi blancas sobre blanco y sin suavizado: la imagen tiene exactamente 2 colores */
+static BOOL Gen12(void)
+{
+    Lienzo l;
+    BYTE *b = NULL;
+    if (!Lienzo_Crear(&l, 800, 300, EVID_BLANCO)) return FALSE;
+    RECT r = { 40, 0, 760, 300 };
+    Lienzo_Texto(&l, P12_TEXTO, r, 150, EVID_FANTASMA, TRUE, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+    int n = Lienzo_Bytes(&l, &b);
+    Lienzo_Liberar(&l);
+    if (n < 0) return FALSE;
+    BOOL ok = CrearArchivo(12, 0, g.caso, L"blanco.bmp", b, (DWORD)n, 0, L'A');
+    HeapFree(GetProcessHeap(), 0, b);
+    return ok;
+}
+
+/* Respaldo del 14 cuando no hay Papelera: rescate.txt oculto dentro de Respaldo */
+static BOOL Gen14Respaldo(void)
+{
+    WCHAR dir[RUTA];
+    if (!CrearCarpeta(14, 1, g.caso, L"Respaldo", 0, dir)) return FALSE;
+    if (!CrearTexto(14, 0, dir, L"rescate.txt", RESCATE_TEXTO, FILE_ATTRIBUTE_HIDDEN)) return FALSE;
+    g.d.p14modo = 2;
+    return TRUE;
+}
+
+static BOOL Gen14(void)
+{
+    if (g.d.p14modo == 1) return TRUE;          /* sigue en la Papelera (o ya lo restauraron) */
+    if (g.d.p14modo == 2) return Gen14Respaldo();
+    WCHAR ruta[RUTA];
+    if (!CrearTextoTipo(14, 0, g.caso, L"rescate.txt", RESCATE_TEXTO, 0, L'P')) return FALSE;
+    if (!Ruta_Unir(ruta, g.caso, g.d.nom[14][0])) return FALSE;
+    if (MandarAPapelera(ruta)) { g.d.p14modo = 1; return TRUE; }
+    /* Sin Papelera: el archivo de la app que haya quedado se quita y se usa el respaldo */
+    if (Ruta_EsArchivo(ruta)) DeleteFileW(ruta);
+    g.d.nom[14][0][0] = 0;
+    return Gen14Respaldo();
+}
+
+static BOOL Gen15(void)
+{
+    s_creado = FALSE;
+    if (!CrearTexto(15, 0, g.caso, L"diario.txt", DIARIO_TEXTO, 0)) return FALSE;
+    if (!s_creado) return TRUE;
+    WCHAR ruta[RUTA];
+    SYSTEMTIME f = { 2019, 3, 0, 14, 18, 45, 0, 0 };
+    return Ruta_Unir(ruta, g.caso, g.d.nom[15][0]) && PonerFechaLocal(ruta, &f);
+}
+
 /* ================= Preparar y comprobar ================= */
 
 static void NombreEquipo(WCHAR *out, size_t cap)
@@ -517,6 +575,9 @@ BOOL Puzzle_Preparar(int id)
         case 9: ok = Gen09(); break;
         case 10: ok = Gen10(); break;
         case 11: ok = Gen11(); break;
+        case 12: ok = Gen12(); break;
+        case 14: ok = Gen14(); break;
+        case 15: ok = Gen15(); break;
         default: break;
         }
     }

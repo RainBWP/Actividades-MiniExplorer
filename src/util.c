@@ -393,6 +393,34 @@ BOOL PonerFechaLocal(const WCHAR *ruta, const SYSTEMTIME *local)
     return PonerFechaFt(ruta, ((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime);
 }
 
+/* ================= Papelera ================= */
+
+/* Manda un archivo a la Papelera (solo en discos fijos). FALSE si no se pudo o si se borró para siempre. */
+BOOL MandarAPapelera(const WCHAR *ruta)
+{
+#ifdef PRUEBA_SIN_PAPELERA                     /* solo para probar el respaldo del puzzle 14 */
+    (void)ruta;
+    return FALSE;
+#else
+    WCHAR desde[RUTA + 2], raiz[RUTA];
+    SHQUERYRBINFO antes = { sizeof antes, 0, 0 }, despues = { sizeof despues, 0, 0 };
+    ZeroMemory(desde, sizeof desde);
+    Cad_Copiar(desde, RUTA, ruta);                         /* doble nulo al final */
+    if (!GetVolumePathNameW(ruta, raiz, RUTA) || GetDriveTypeW(raiz) != DRIVE_FIXED) return FALSE;
+    BOOL consulta = SUCCEEDED(SHQueryRecycleBinW(raiz, &antes));
+    SHFILEOPSTRUCTW op;
+    ZeroMemory(&op, sizeof op);
+    op.wFunc = FO_DELETE;
+    op.pFrom = desde;
+    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI;
+    if (SHFileOperationW(&op) != 0 || op.fAnyOperationsAborted) return FALSE;
+    if (GetFileAttributesW(ruta) != INVALID_FILE_ATTRIBUTES) return FALSE;
+    if (consulta && SUCCEEDED(SHQueryRecycleBinW(raiz, &despues)))
+        return despues.i64NumItems > antes.i64NumItems;     /* si no aumentó, se borró para siempre */
+    return TRUE;
+#endif
+}
+
 /* ================= Lienzo BMP ================= */
 
 BOOL Lienzo_Crear(Lienzo *l, int w, int h, COLORREF fondo)

@@ -69,6 +69,73 @@ static HWND FocoPorDefecto(void)
     return g.hwnd;
 }
 
+/* ================= Proceso secreto (puzzle 13) =================
+   La app abre una copia de sí misma con la línea de comandos "<exe>" --clave FARO. Muere con la app:
+   está en un Job con KILL_ON_JOB_CLOSE y además espera el handle del padre (DD_PADRE). */
+
+static HANDLE s_job, s_hijo;
+
+static void Proceso_Init(void)
+{
+    s_job = CreateJobObjectW(NULL, NULL);
+    if (!s_job) return;
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION info;
+    ZeroMemory(&info, sizeof info);
+    info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (!SetInformationJobObject(s_job, JobObjectExtendedLimitInformation, &info, sizeof info)) {
+        CloseHandle(s_job);
+        s_job = NULL;
+    }
+}
+
+static BOOL Proceso_Vivo(void)
+{
+    return s_hijo && WaitForSingleObject(s_hijo, 0) == WAIT_TIMEOUT;
+}
+
+static void Proceso_Lanzar(void)
+{
+    WCHAR exe[RUTA], linea[RUTA + 64], valor[32];
+    HANDLE padre = NULL;
+    if (Proceso_Vivo()) return;
+    if (s_hijo) { CloseHandle(s_hijo); s_hijo = NULL; }
+    DWORD n = GetModuleFileNameW(NULL, exe, N(exe));
+    if (!n || n >= N(exe)) return;
+    StringCchPrintfW(linea, N(linea), L"\"%ls\" --clave %ls", exe, CLAVE_PROCESO);
+    if (!DuplicateHandle(GetCurrentProcess(), GetCurrentProcess(), GetCurrentProcess(), &padre, SYNCHRONIZE, TRUE, 0))
+        padre = NULL;
+    if (padre) {
+        StringCchPrintfW(valor, N(valor), L"%lu", (unsigned long)(ULONG_PTR)padre);
+        SetEnvironmentVariableW(L"DD_PADRE", valor);
+    }
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    ZeroMemory(&si, sizeof si);
+    ZeroMemory(&pi, sizeof pi);
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_FORCEOFFFEEDBACK;      /* sin cursor de "trabajando en segundo plano" */
+    if (CreateProcessW(exe, linea, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) {
+        if (s_job) AssignProcessToJobObject(s_job, pi.hProcess);   /* si falla, el hijo vigila al padre */
+        ResumeThread(pi.hThread);
+        CloseHandle(pi.hThread);
+        s_hijo = pi.hProcess;
+    }
+    SetEnvironmentVariableW(L"DD_PADRE", NULL);
+    if (padre) CloseHandle(padre);
+}
+
+/* El proceso hijo: no crea ventanas; espera a que la app principal termine */
+static int ModoHijo(void)
+{
+    WCHAR valor[32];
+    DWORD n = GetEnvironmentVariableW(L"DD_PADRE", valor, N(valor));
+    if (n && n < N(valor)) {
+        HANDLE padre = (HANDLE)(ULONG_PTR)wcstoul(valor, NULL, 10);
+        if (padre && WaitForSingleObject(padre, INFINITE) != WAIT_FAILED) return 0;
+    }
+    for (;;) Sleep(60000);                     /* sin padre conocido: el Job lo termina */
+}
+
 /* ================= Retos ================= */
 
 static void Reto_Entrar(int id)
@@ -81,6 +148,7 @@ static void Reto_Entrar(int id)
     g.tipoMsg = MSG_NINGUNO;
     g.mensaje[0] = 0;
     SetWindowTextW(ui.hEditClave, L"");
+    if (id == 13) Proceso_Lanzar();            /* si lo cerraron desde el Administrador, vuelve */
     g.preparado = Puzzle_Preparar(id);
     if (!g.preparado) { g.tipoMsg = MSG_INFO; Cad_Copiar(g.mensaje, N(g.mensaje), T_SIN_ARCHIVOS); }
     Guardar();
@@ -284,6 +352,7 @@ static void Tic(void)
         g.reg[g.actual].seg = seg;
         Ui_RepintarTiempo();
     }
+    if (g.actual == 13 && seg % 5 == 0) Proceso_Lanzar();
     if (++cuenta >= 30) { cuenta = 0; Guardar(); }
 }
 
@@ -430,7 +499,7 @@ static BOOL PreTraducir(const MSG *m)
 int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE prev, PWSTR cmd, int mostrar)
 {
     (void)prev;
-    (void)cmd;
+    if (cmd && wcsstr(cmd, L"--clave")) return ModoHijo();   /* proceso secreto del puzzle 13 */
     /* Una sola copia abierta (comparten progreso y manifiesto) */
     HANDLE mutex = CreateMutexW(NULL, FALSE, APP_MUTEX);
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -452,6 +521,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE prev, PWSTR cmd, int mostrar)
         return 1;
     }
     g.pantalla = PANT_INICIO;
+    Proceso_Init();
+    Proceso_Lanzar();                          /* el proceso existe desde que se abre la app */
 
     ui.icono = (HICON)LoadImageW(hInst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON,
                                  GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), 0);
@@ -488,6 +559,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE prev, PWSTR cmd, int mostrar)
         DispatchMessageW(&msg);
     }
     CoUninitialize();
+    if (s_hijo) { TerminateProcess(s_hijo, 0); CloseHandle(s_hijo); }
+    if (s_job) CloseHandle(s_job);
     if (mutex) CloseHandle(mutex);
     return (int)msg.wParam;
 }

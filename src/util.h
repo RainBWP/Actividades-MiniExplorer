@@ -44,6 +44,7 @@ int   Utf8(const WCHAR *texto, BYTE **out);               /* sin BOM y sin cambi
 WCHAR *DesdeUtf8(const BYTE *datos, DWORD n);             /* salta el BOM; HeapFree */
 BOOL  PonerFechaFt(const WCHAR *ruta, ULONGLONG ftUtc);   /* creación, acceso y modificación */
 BOOL  PonerFechaLocal(const WCHAR *ruta, const SYSTEMTIME *local);
+BOOL  MandarAPapelera(const WCHAR *ruta);                 /* FALSE si no hay Papelera o se borró para siempre */
 
 /* ---------- Lienzo para las imágenes BMP de evidencia (24 bits) ---------- */
 typedef struct { int w, h; HDC dc; HBITMAP bmp; HGDIOBJ viejo; BYTE *bits; } Lienzo;
