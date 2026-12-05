@@ -686,7 +686,7 @@ static void PintarHeader(HDC dc, const WCHAR *kicker, const WCHAR *subtitulo)
     RECT h = { 0, 0, ui.ancho, S(HEADER_H) };
     Rect(dc, h, fondo);
     Texto(dc, kicker, R(36, 12, 600, 28), ui.fKicker, tinta, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
-    Texto(dc, L"DETECTIVE DIGITAL", R(34, 36, 640, 56), ui.fTitulo, tinta, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+    Texto(dc, T_TITULO_HEADER, R(34, 36, 640, 56), ui.fTitulo, tinta, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
     Texto(dc, subtitulo, R(36, 90, 520, 28), ui.fSubHeader, tinta,
           DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
     if (g.pantalla == PANT_INICIO) {
@@ -721,7 +721,7 @@ static void PintarProgreso(HDC dc)
         BOOL hecho = g.reg[id].estado != EST_PENDIENTE;
         BOOL actual = id == g.actual && !hecho;
         WCHAR t[4];
-        StringCchPrintfW(t, 4, enBonus ? L"b%d" : L"%d", i + 1);
+        StringCchPrintfW(t, 4, enBonus ? T_BONUS_NUM : L"%d", i + 1);
         if (hecho) {
             Caja(dc, r, ui.t.texto, ui.t.texto, 0);
             Texto(dc, t, r, ui.fChicoB, ui.t.fondo, DT_SINGLELINE | DT_VCENTER | DT_CENTER);

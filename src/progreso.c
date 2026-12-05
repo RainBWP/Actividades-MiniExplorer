@@ -559,7 +559,7 @@ BOOL Resultado_Guardar(const Juego *j, WCHAR *mostrar, size_t cap)
     T_Agregar(&t, RES_BONUS, bonus, NUM_BONUS);
     for (int i = 0; i < NUM_BONUS; i++) {
         WCHAR num[8];
-        StringCchPrintfW(num, N(num), L"B%d", i + 1);
+        StringCchPrintfW(num, N(num), RES_BONUS_NUM, i + 1);
         Fila(&t, num, PUZ_B1 + i, &j->reg[PUZ_B1 + i]);
     }
     if (!t.s) return FALSE;

@@ -489,7 +489,7 @@ static void Maestro_Llenar(HWND lv)
     for (int id = 1; id <= NUM_RETOS; id++) {
         const Registro *r = &g.reg[id];
         WCHAR v[6][64];
-        if (id >= PUZ_B1) StringCchPrintfW(v[0], 64, L"b%d", id - PUZ_B1 + 1);
+        if (id >= PUZ_B1) StringCchPrintfW(v[0], 64, T_BONUS_NUM, id - PUZ_B1 + 1);
         else StringCchPrintfW(v[0], 64, L"%d", id);
         Cad_Copiar(v[1], 64, Puzzle_Titulo(id));
         FormatoTiempo(r->seg, v[2], 64);
@@ -518,7 +518,7 @@ static void Maestro_VerClave(HWND d)
         StringCchPrintfW(t, N(t), T_M_MAPEO_FMT, clave);
     } else {
         Puzzle_ClaveMostrable(g.actual, clave, N(clave));
-        if (g.actual >= PUZ_B1) StringCchPrintfW(quien, N(quien), L"b%d", g.actual - PUZ_B1 + 1);
+        if (g.actual >= PUZ_B1) StringCchPrintfW(quien, N(quien), T_BONUS_NUM, g.actual - PUZ_B1 + 1);
         else if (g.actual == PUZ_META) Cad_Copiar(quien, N(quien), Puzzle_Titulo(PUZ_META));
         else StringCchPrintfW(quien, N(quien), L"%d", g.actual);
         StringCchPrintfW(t, N(t), T_M_CLAVE_FMT, quien, clave);
@@ -792,7 +792,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE prev, PWSTR cmd, int mostrar)
     Ui_CargarFuentesEmpotradas(hInst);
 
     if (!App_InitCarpetas()) {
-        MessageBoxW(NULL, L"no pude preparar la carpeta de trabajo en %LOCALAPPDATA%.", APP_TITULO, MB_ICONINFORMATION);
+        MessageBoxW(NULL, T_SIN_DATOS, APP_TITULO, MB_ICONINFORMATION);
         return 1;
     }
     g.pantalla = PANT_INICIO;

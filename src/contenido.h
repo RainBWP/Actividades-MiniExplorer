@@ -79,6 +79,13 @@
 #define T_BONUS_RESUELTO  L"bonus resuelto"
 #define T_VOLVER_LISTA    L"volver a la lista"
 #define T_DEV_CLAVE_FMT   L"dev \x00B7 clave: %ls"
+#define T_TITULO_HEADER   L"DETECTIVE DIGITAL"
+#define T_KICKER_META     L"final \x00B7 frase final"
+#define T_KICKER_FINAL    L"final \x00B7 puzzle %d de %d"
+#define T_KICKER_ACTO     L"acto %d \x00B7 puzzle %d de %d"
+#define T_KICKER_BONUS    L"bonus \x00B7 b%d de %d"
+#define T_BONUS_NUM       L"b%d"
+#define T_SIN_DATOS       L"no pude preparar la carpeta de trabajo en %LOCALAPPDATA%."
 
 /* ---------- Resultados ---------- */
 #define T_TIEMPO_TOTAL    L"tiempo total"
@@ -145,6 +152,7 @@
 #define RES_SALTADO       L"saltado"
 #define RES_PENDIENTE     L"pendiente"
 #define RES_VACIO         L"--"
+#define RES_BONUS_NUM     L"B%d"
 
 /* ---------- Tabla de puzzles (solo puzzles.c define CONTENIDO_TABLAS) ---------- */
 #ifdef CONTENIDO_TABLAS

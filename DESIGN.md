@@ -262,3 +262,39 @@ El diseño visual completo (colores, fuentes, tamaños, componentes, tema claro/
 ## 13. Decisiones tomadas
 
 (Claude Code: anota aquí cualquier decisión que tomes que no estaba especificada.)
+
+**Acordadas con el maestro**
+1. En contraseñas solo numéricas (9, 16, B3, B4 y el año del 7) también se ignoran `,` y `.`: "1,998" o "10.983" valen.
+2. Saltar un puzzle (modo maestro, o F9 en el build DEV) da la letra y queda como "saltado" en la tabla y en el resultado.
+
+**Nombres, carpetas y archivos**
+3. Nombre para archivos: se recorta, se quitan acentos (ñ→n), quedan solo letras y números, los espacios pasan a `_` y el máximo es 30. Se usa en `Caso_<nombre>_<hex>`, `progreso_<nombre>.ini`, `manifest_<nombre>.txt` y `resultado_<nombre>.txt`. Con menos de 2 caracteres se pide otro nombre.
+4. Si Defender (acceso controlado) bloquea Documentos, la carpeta del caso se crea en Descargas y, si tampoco se puede, en la carpeta del usuario. Una carpeta cuenta como escribible si se pudo crear y escribir un archivo de prueba dentro.
+5. El resultado va al Escritorio; si no se puede, a Descargas. Solo se sobrescribe un `resultado_<nombre>.txt` que haya hecho la app (primera línea `Detective Digital · resultado`). Si el nombre lo ocupa otro archivo, se usa `_2` … `_9`.
+6. Si un archivo del caso ya existe y no es de la app, se usa `nombre_2.ext` … `_9`, y la instrucción muestra el nombre real.
+7. Las rutas se muestran con el nombre que da el Explorador (en una PC en inglés dice "Desktop" o "Documents").
+8. Contenido de los archivos no definido: `pagina.html` (B1) es una página mínima con `<p>Aquí no hay nada.</p>`; los `registro_NN.txt` del 16 y `a/b/c.txt` de B3 tienen una línea y luego relleno de texto hasta el tamaño exacto (con el BOM incluido). El mayor de la Boveda mide entre 36 y 40 KB; los otros 9, entre 1 y 32 KB, separados al menos 1 KB.
+9. Puzzle 8: los 8 archivos se llaman `<letra>-<3 hex>.txt` y se fechan a partir de hace 30 días, entre las 8:00 y las 20:00 hora local. Ordenados por nombre no forman la palabra.
+
+**Limpieza**
+10. Archivos renombrados (6, 11, 16): si ya no están en su ruta, se borra el archivo de la misma carpeta que tenga el md5 anotado. Nunca se recorren otras carpetas.
+11. Lo que se mandó a la Papelera (puzzle 14) se queda en el manifiesto después de limpiar: puede seguir en la Papelera y no cuenta como pendiente.
+12. "terminar y limpiar" deja `limpio=1`. Si el alumno vuelve a entrar, "continuar" abre resultados y los bonus vuelven a crear sus archivos. Si queda algo (archivos del alumno dentro del caso), se avisa "quedó 1 elemento…" o "quedaron N elementos…".
+13. Cerrar la app no limpia; solo guarda.
+
+**Puzzles**
+14. Instrucciones que faltaban: 9 ("…ese número escrito en decimal"), 10 ("quita el ruido…"), B1 y B2.
+15. Puzzle 11: un botón "revisar" en lugar del campo de contraseña. Revisa `Viaje_01.bmp` … `Viaje_05.bmp` por md5 y avisa del primer problema: extensión doble, foto equivocada, falta una o sobran fotos. Cada aviso cuenta como intento fallido.
+16. Puzzle 13: el proceso se lanza al abrir la app, está en un Job Object (muere con la app) y además vigila al proceso padre (variable `DD_PADRE`), así que su línea de comandos queda limpia: `"<exe>" --clave FARO`. Con el 13 en pantalla, si lo cierran se relanza en ≤ 5 s.
+17. Puzzle 14 sin Papelera (red, disco no fijo o Papelera desactivada): se crea `Respaldo\rescate.txt` oculto y cambian la instrucción y las pistas. Al continuar, si `rescate.txt` no está, se da por hecho que sigue en la Papelera y no se regenera; si el alumno vació la Papelera, el maestro salta el puzzle. Para probarlo existe `-DPRUEBA_SIN_PAPELERA` (solo pruebas).
+18. Frase final: las 16 letras revueltas (nunca en el orden original) se guardan y no cambian al reabrir. Se muestran en fichas y la pantalla baja 26 px para que quepan. No tiene botón "abrir carpeta del caso".
+19. Los bonus no tienen letra ni "¿sabías que?"; al acertar dicen "bonus resuelto". Dentro de un bonus sin resolver hay un botón "volver a la lista" (el tiempo se conserva) para no quedar atrapado.
+
+**Tiempo y pistas**
+20. El tiempo activo cuenta mientras el reto está en pantalla aunque la ventana esté minimizada o detrás del Explorador. Cada tic suma como máximo 5 s (una suspensión no infla el tiempo).
+21. Pista 1 y pista 2 se habilitan por separado a los 5 y 10 minutos. "pistas" = cuántas abrió.
+
+**Pantallas y modo maestro**
+22. Pantallas nuevas: "partida guardada" dentro del inicio (continuar / empezar de nuevo), lista de bonus y resultados (tabla en dos columnas, celdas de bonus, ruta del resultado, "terminar y limpiar" → "salir").
+23. Modo maestro: el PIN se pide en un diálogo; la tabla es un ListView con los colores del tema (su encabezado queda con el estilo del sistema). "saltar" cierra el diálogo y muestra el bloque de acierto con la letra ("saltado"). "ver contraseña" en el 11 muestra qué nombre feo corresponde a cada `Viaje_0n.bmp`. "reiniciar alumno" pide confirmación, limpia, borra el avance y vuelve al inicio.
+24. El progreso lleva una suma CRC32 con sal. Si alguien lo edita a mano, se avisa y se ofrece empezar de nuevo.

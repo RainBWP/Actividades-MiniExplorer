@@ -22,10 +22,10 @@ int Puzzle_Acto(int id)
 void Puzzle_Kicker(int id, WCHAR *out, size_t cap)
 {
     int acto = Puzzle_Acto(id);
-    if (id == PUZ_META)        StringCchCopyW(out, cap, L"final \x00B7 frase final");
-    else if (acto == 4)        StringCchPrintfW(out, cap, L"final \x00B7 puzzle %d de %d", id, NUM_PUZZLES);
-    else if (acto > 0)         StringCchPrintfW(out, cap, L"acto %d \x00B7 puzzle %d de %d", acto, id, NUM_PUZZLES);
-    else                       StringCchPrintfW(out, cap, L"bonus \x00B7 b%d de %d", id - PUZ_B1 + 1, NUM_BONUS);
+    if (id == PUZ_META)        StringCchCopyW(out, cap, T_KICKER_META);
+    else if (acto == 4)        StringCchPrintfW(out, cap, T_KICKER_FINAL, id, NUM_PUZZLES);
+    else if (acto > 0)         StringCchPrintfW(out, cap, T_KICKER_ACTO, acto, id, NUM_PUZZLES);
+    else                       StringCchPrintfW(out, cap, T_KICKER_BONUS, id - PUZ_B1 + 1, NUM_BONUS);
 }
 
 /* Instrucción y pistas con los nombres reales del puzzle (el 14 cambia si no hay Papelera) */
