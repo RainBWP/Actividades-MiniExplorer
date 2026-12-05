@@ -100,6 +100,15 @@
 #define T_LIMPIO_RESTO    L"quedaron %d elementos: hay archivos que no son de la app."
 #define T_SALIR           L"salir"
 
+/* ---------- Lista de bonus ---------- */
+#define T_BONUS_SUB       L"4 retos extra, en el orden que quieras"
+#define T_BONUS_BTN       L"b%d \x00B7 %ls"
+#define T_BONUS_HECHO     L"resuelto en %ls"
+#define T_BONUS_HECHO1    L"resuelto en %ls \x00B7 1 pista"
+#define T_BONUS_HECHO2    L"resuelto en %ls \x00B7 2 pistas"
+#define T_BONUS_SALTADO   L"saltado"
+#define T_VOLVER_RES      L"volver a resultados"
+
 /* Archivo resultado_<nombre>.txt (contenido de archivo: mayúsculas normales) */
 #define RES_NOMBRE        L"Nombre: %ls\n"
 #define RES_INICIO        L"Inicio: %02u/%02u/%04u %02u:%02u\n"
@@ -384,6 +393,14 @@ static const WCHAR *k_p11nombre[5] = {
 #define DIARIO_TEXTO  L"Querido diario:\n\nHoy fue un día especial. En la escuela celebramos el día de pi y " \
                       L"llevamos pasteles redondos. Mi amiga Sofía ganó el concurso de memoria: recitó 40 " \
                       L"decimales sin equivocarse.\n\nEn la tarde llovió y nos quedamos jugando dominó.\n"
+
+/* Bonus */
+#define B1_HTML       L"<!DOCTYPE html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n<title>Página</title>\n" \
+                      L"</head>\n<body>\n<!-- Contraseña: ESPEJO -->\n<p>Aquí no hay nada.</p>\n</body>\n</html>\n"
+#define B2_TEXTO_A    L"GIRA"
+#define B2_TEXTO_B    L"SOL"
+#define B3_LINEA      L"Archivo de pesos.\n"
+#define B3_RELLENO    "Este archivo solo ocupa espacio. "
 
 /* Puzzle 16 */
 #define P16_LINEA1    L"Busca en la carpeta oculta Boveda"

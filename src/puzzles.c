@@ -526,23 +526,28 @@ static BOOL Gen15(void)
 
 /* ================= Final ================= */
 
-/* Archivo de texto de tamaño exacto: BOM + "Código: xxxxxxxx" + relleno ASCII */
-static BOOL Registro16(const WCHAR *ruta, int tam, const WCHAR *bits)
+/* Archivo de texto de tamaño exacto (BOM incluido): una línea + relleno ASCII */
+static BOOL TextoDeTamano(const WCHAR *ruta, int tam, const WCHAR *linea, const char *relleno)
 {
-    WCHAR linea[48];
     BYTE *u = NULL;
-    StringCchPrintfW(linea, N(linea), P16_CODIGO, bits);
     int n = Utf8ConBom(linea, &u);
     if (n < 0 || n > tam) { if (u) HeapFree(GetProcessHeap(), 0, u); return FALSE; }
     BYTE *b = HeapAlloc(GetProcessHeap(), 0, (size_t)tam);
     if (!b) { HeapFree(GetProcessHeap(), 0, u); return FALSE; }
     memcpy(b, u, (size_t)n);
     HeapFree(GetProcessHeap(), 0, u);
-    static const char relleno[] = P16_RELLENO;
-    for (int i = n, k = 0; i < tam; i++, k++) b[i] = (BYTE)relleno[k % (int)(sizeof relleno - 1)];
+    int largo = (int)strlen(relleno);
+    for (int i = n, k = 0; i < tam; i++, k++) b[i] = (BYTE)relleno[k % largo];
     BOOL ok = EscribirNuevo(ruta, b, (DWORD)tam, 0, L'A');
     HeapFree(GetProcessHeap(), 0, b);
     return ok;
+}
+
+static BOOL Registro16(const WCHAR *ruta, int tam, const WCHAR *bits)
+{
+    WCHAR linea[48];
+    StringCchPrintfW(linea, N(linea), P16_CODIGO, bits);
+    return TextoDeTamano(ruta, tam, linea, P16_RELLENO);
 }
 
 static BOOL Gen16(void)
@@ -577,6 +582,34 @@ static BOOL Gen16(void)
             bits[8] = 0;
         }
         if (!Registro16(ruta, g.d.p16tam[i], bits)) return FALSE;
+    }
+    return TRUE;
+}
+
+/* ================= Bonus ================= */
+
+static BOOL GenB1(void)
+{
+    return CrearTexto(PUZ_B1, 0, g.caso, L"pagina.html", B1_HTML, 0);
+}
+
+static BOOL GenB2(void)
+{
+    return CrearImagenTexto(PUZ_B1 + 1, 0, g.caso, L"mitad_A.bmp", 500, 250, B2_TEXTO_A, 150) &&
+           CrearImagenTexto(PUZ_B1 + 1, 1, g.caso, L"mitad_B.bmp", 500, 250, B2_TEXTO_B, 150);
+}
+
+/* Pesos\a.txt, b.txt y c.txt con los tamaños guardados (la respuesta no cambia si los editan) */
+static BOOL GenB3(void)
+{
+    static const WCHAR *nombres[3] = { L"a.txt", L"b.txt", L"c.txt" };
+    WCHAR dir[RUTA];
+    if (!CrearCarpeta(PUZ_B1 + 2, 0, g.caso, L"Pesos", 0, dir)) return FALSE;
+    for (int i = 0; i < 3; i++) {
+        WCHAR ruta[RUTA];
+        if (!Ruta_Unir(ruta, dir, nombres[i])) return FALSE;
+        if (GetFileAttributesW(ruta) != INVALID_FILE_ATTRIBUTES) continue;
+        if (!TextoDeTamano(ruta, g.d.b3tam[i], B3_LINEA, B3_RELLENO)) return FALSE;
     }
     return TRUE;
 }
@@ -636,6 +669,9 @@ BOOL Puzzle_Preparar(int id)
         case 14: ok = Gen14(); break;
         case 15: ok = Gen15(); break;
         case 16: ok = Gen16(); break;
+        case PUZ_B1:     ok = GenB1(); break;
+        case PUZ_B1 + 1: ok = GenB2(); break;
+        case PUZ_B1 + 2: ok = GenB3(); break;
         default: break;
         }
     }

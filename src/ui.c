@@ -337,6 +337,13 @@ void Ui_CrearControles(HWND hwnd)
     ui.hBtnSiguiente = CrearBoton(hwnd, IDC_SIGUIENTE, T_SIGUIENTE, TRUE);   /* va sobre el bloque invertido */
     ui.hBtnTerminar  = CrearBoton(hwnd, IDC_TERMINAR, T_TERMINAR, FALSE);
     ui.hBtnSalir     = CrearBoton(hwnd, IDC_SALIR, T_SALIR, FALSE);
+    ui.hBtnBonus     = CrearBoton(hwnd, IDC_BONUS, T_BTN_BONUS, FALSE);
+    ui.hBtnVolver    = CrearBoton(hwnd, IDC_VOLVER, T_VOLVER_RES, FALSE);
+    for (int i = 0; i < NUM_BONUS; i++) {
+        WCHAR t[64];
+        StringCchPrintfW(t, N(t), T_BONUS_BTN, i + 1, Puzzle_Titulo(PUZ_B1 + i));
+        ui.hBtnB[i] = CrearBoton(hwnd, IDC_B1 + i, t, FALSE);
+    }
 }
 
 /* ================= Distribución ================= */
@@ -447,6 +454,14 @@ void Ui_Distribuir(void)
     BOOL res = g.pantalla == PANT_RESULTADOS, limpio = g.limpiezaPendientes >= 0;
     ColocarBoton(ui.hBtnTerminar, res && !limpio, R(604, 560, 260, 52));
     ColocarBoton(ui.hBtnSalir, res && limpio, R(604, 560, 260, 52));
+    ColocarBoton(ui.hBtnBonus, res && !limpio, R(36, 560, 220, 52));
+
+    BOOL bonus = g.pantalla == PANT_BONUS;
+    for (int i = 0; i < NUM_BONUS; i++) ColocarBoton(ui.hBtnB[i], bonus, R(36, 160 + i * 72, 300, 52));
+    /* "volver": en la lista regresa a resultados; dentro de un bonus sin resolver, a la lista */
+    BOOL enBonus = jugando && g.actual >= PUZ_B1;
+    TextoBoton(ui.hBtnVolver, enBonus ? T_VOLVER_LISTA : T_VOLVER_RES);
+    ColocarBoton(ui.hBtnVolver, bonus || enBonus, enBonus ? R(36, 580, 260, 52) : R(36, 560, 260, 52));
 }
 
 /* ================= Primitivas de dibujo (todo recto) ================= */
@@ -695,17 +710,18 @@ static void PintarHeader(HDC dc, const WCHAR *kicker, const WCHAR *subtitulo)
 /* 16 celdas: hecho = relleno texto; actual = borde 5 texto; pendiente = borde 3 gris */
 static void PintarProgreso(HDC dc)
 {
-    int total = NUM_PUZZLES;
+    BOOL enBonus = g.actual >= PUZ_B1;                  /* en bonus: 4 celdas b1..b4 */
+    int total = enBonus ? NUM_BONUS : NUM_PUZZLES, primero = enBonus ? PUZ_B1 : 1;
     int x0 = S(36), x1 = S(864), y0 = S(136), y1 = S(164), gap = S(6);
     int ancho = (x1 - x0 - gap * (total - 1)) / total;
     for (int i = 0; i < total; i++) {
-        int id = i + 1;
+        int id = primero + i;
         RECT r = { x0 + i * (ancho + gap), y0, x0 + i * (ancho + gap) + ancho, y1 };
         if (i == total - 1) r.right = x1;
         BOOL hecho = g.reg[id].estado != EST_PENDIENTE;
         BOOL actual = id == g.actual && !hecho;
         WCHAR t[4];
-        StringCchPrintfW(t, 4, L"%d", id);
+        StringCchPrintfW(t, 4, enBonus ? L"b%d" : L"%d", i + 1);
         if (hecho) {
             Caja(dc, r, ui.t.texto, ui.t.texto, 0);
             Texto(dc, t, r, ui.fChicoB, ui.t.fondo, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
@@ -933,6 +949,29 @@ static void PintarResultados(HDC dc)
     }
 }
 
+/* Lista de bonus: un botón por reto y su estado a la derecha */
+static void PintarBonus(HDC dc)
+{
+    PintarHeader(dc, T_PARTIDA_BONUS, T_BONUS_SUB);
+    for (int i = 0; i < NUM_BONUS; i++) {
+        const Registro *r = &g.reg[PUZ_B1 + i];
+        RECT fila = R(356, 160 + i * 72, 508, 52);
+        WCHAR t[64], tiempo[16];
+        if (r->estado == EST_RESUELTO) {
+            int n = ((r->pistas & 1) ? 1 : 0) + ((r->pistas & 2) ? 1 : 0);
+            FormatoTiempo(r->seg, tiempo, N(tiempo));
+            StringCchPrintfW(t, N(t), n == 0 ? T_BONUS_HECHO : n == 1 ? T_BONUS_HECHO1 : T_BONUS_HECHO2, tiempo);
+            IconoPalomita(dc, fila.left + S(16), (fila.top + fila.bottom) / 2, S(28), ui.t.texto);
+            fila.left += S(44);
+            Texto(dc, t, fila, ui.fTextoB, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+        } else if (r->estado == EST_SALTADO) {
+            Texto(dc, T_BONUS_SALTADO, fila, ui.fTextoB, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+        } else {
+            Texto(dc, T_PENDIENTE, fila, ui.fTexto, ui.t.deshab, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+        }
+    }
+}
+
 void Ui_Pintar(HWND hwnd, HDC hdc)
 {
     RECT cli;
@@ -944,7 +983,7 @@ void Ui_Pintar(HWND hwnd, HDC hdc)
     if (g.pantalla == PANT_INICIO) PintarInicio(dc);
     else if (g.pantalla == PANT_PUZZLE) PintarPuzzle(dc);
     else if (g.pantalla == PANT_RESULTADOS) PintarResultados(dc);
-    else PintarHeader(dc, T_PARTIDA_BONUS, g.nombre);        /* lista de bonus: etapa 7 */
+    else PintarBonus(dc);
     BitBlt(hdc, 0, 0, cli.right, cli.bottom, dc, 0, 0, SRCCOPY);
     SelectObject(dc, vb);
     DeleteObject(bmp);

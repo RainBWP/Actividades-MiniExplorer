@@ -66,7 +66,8 @@ static HWND FocoPorDefecto(void)
     if (g.pantalla == PANT_INICIO) return ui.hEditNombre;
     if (g.pantalla == PANT_PUZZLE)
         return g.resuelto ? ui.hBtnSiguiente : Puzzle_TieneClave(g.actual) ? ui.hEditClave : ui.hBtnRevisar;
-    if (g.pantalla == PANT_RESULTADOS) return g.limpiezaPendientes >= 0 ? ui.hBtnSalir : ui.hBtnTerminar;
+    if (g.pantalla == PANT_RESULTADOS) return g.limpiezaPendientes >= 0 ? ui.hBtnSalir : ui.hBtnBonus;
+    if (g.pantalla == PANT_BONUS) return ui.hBtnB[0];
     return g.hwnd;
 }
 
@@ -167,6 +168,25 @@ static void Ir_Resultados(void)
     SetFocus(FocoPorDefecto());
 }
 
+/* Lista de bonus (desde resultados o al salir de un bonus) */
+static void Bonus_Lista(void)
+{
+    g.pantalla = PANT_BONUS;
+    g.resuelto = FALSE;
+    g.tipoMsg = MSG_NINGUNO;
+    g.mensaje[0] = 0;
+    Guardar();
+    Refrescar();
+    SetFocus(FocoPorDefecto());
+}
+
+/* "volver": de un bonus a la lista; de la lista a resultados */
+static void Volver(void)
+{
+    if (g.pantalla == PANT_BONUS) Ir_Resultados();
+    else if (g.pantalla == PANT_PUZZLE && g.actual >= PUZ_B1) Bonus_Lista();
+}
+
 /* "terminar y limpiar": guarda el resultado y borra solo lo que creó la app */
 static void Terminar_Limpiar(void)
 {
@@ -192,6 +212,7 @@ static void Reto_Acierto(Estado estado)
         Ir_Resultados();
         return;
     }
+    if (g.actual >= PUZ_B1) Resultado_Guardar(&g, g.rutaResultado, N(g.rutaResultado));  /* incluye el bonus */
     Guardar();
     Refrescar();
     SetFocus(ui.hBtnSiguiente);
@@ -237,7 +258,8 @@ static void Reto_Pista(int n)
 static void Reto_Siguiente(void)
 {
     if (!g.resuelto) return;
-    if (g.actual < PUZ_META) Reto_Entrar(g.actual + 1);
+    if (g.actual >= PUZ_B1) Bonus_Lista();
+    else if (g.actual < PUZ_META) Reto_Entrar(g.actual + 1);
     else Ir_Resultados();
 }
 
@@ -485,6 +507,11 @@ static LRESULT CALLBACK VentanaProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         case IDC_SIGUIENTE: Reto_Siguiente(); return 0;
         case IDC_TERMINAR:  Terminar_Limpiar(); return 0;
         case IDC_SALIR:     PostMessageW(hwnd, WM_CLOSE, 0, 0); return 0;
+        case IDC_BONUS:     if (g.pantalla == PANT_RESULTADOS) Bonus_Lista(); return 0;
+        case IDC_VOLVER:    Volver(); return 0;
+        case IDC_B1: case IDC_B2: case IDC_B3: case IDC_B4:
+            if (g.pantalla == PANT_BONUS) Reto_Entrar(PUZ_B1 + (id - IDC_B1));
+            return 0;
         }
         break;
     }
