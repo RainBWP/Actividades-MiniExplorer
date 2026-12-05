@@ -14,5 +14,7 @@ void         Juego_NuevosDatos(Juego *j);                    /* datos aleatorios
 BOOL         Puzzle_Preparar(int id);                        /* crea lo que falte, arma textos y clave */
 BOOL         Puzzle_Comprobar(const WCHAR *texto);           /* compara con g.clave (normalizado) */
 void         Puzzle_ClaveMostrable(int id, WCHAR *out, size_t cap); /* para el maestro y DEV */
+BOOL         Puzzle_Revisar11(WCHAR *msg, size_t cap);       /* TRUE = las 5 fotos bien */
+void         Puzzle_Mapeo11(WCHAR *out, size_t cap);         /* nombre feo -> Viaje_0n.bmp */
 
 #endif

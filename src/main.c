@@ -64,7 +64,8 @@ static DWORD TiempoTotal(const Juego *j)
 static HWND FocoPorDefecto(void)
 {
     if (g.pantalla == PANT_INICIO) return ui.hEditNombre;
-    if (g.pantalla == PANT_PUZZLE) return g.resuelto ? ui.hBtnSiguiente : ui.hEditClave;
+    if (g.pantalla == PANT_PUZZLE)
+        return g.resuelto ? ui.hBtnSiguiente : Puzzle_TieneClave(g.actual) ? ui.hEditClave : ui.hBtnRevisar;
     return g.hwnd;
 }
 
@@ -128,6 +129,17 @@ static void Reto_Comprobar(void)
     Guardar();
 }
 
+/* Puzzle 11: revisa los nombres de las fotos */
+static void Reto_Revisar(void)
+{
+    WCHAR msg[300];
+    if (g.pantalla != PANT_PUZZLE || g.resuelto || Puzzle_TieneClave(g.actual)) return;
+    if (Puzzle_Revisar11(msg, N(msg))) { Reto_Acierto(EST_RESUELTO); return; }
+    g.reg[g.actual].fallos++;
+    Mensaje(MSG_CASI, msg);
+    Guardar();
+}
+
 static void Reto_Pista(int n)
 {
     if (g.pantalla != PANT_PUZZLE || g.resuelto) return;
@@ -136,7 +148,7 @@ static void Reto_Pista(int n)
     g.reg[g.actual].pistas |= (1 << (n - 1));
     Guardar();
     Refrescar();
-    SetFocus(ui.hEditClave);
+    SetFocus(FocoPorDefecto());
 }
 
 static void Reto_Siguiente(void)
@@ -365,7 +377,10 @@ static LRESULT CALLBACK VentanaProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 if (IsWindowEnabled(f) && IsWindowVisible(f))
                     SendMessageW(hwnd, WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(f), BN_CLICKED), (LPARAM)f);
             } else if (g.pantalla == PANT_INICIO) Inicio_Empezar();
-            else if (g.pantalla == PANT_PUZZLE) Reto_Comprobar();
+            else if (g.pantalla == PANT_PUZZLE) {
+                if (Puzzle_TieneClave(g.actual)) Reto_Comprobar();
+                else Reto_Revisar();
+            }
             return 0;
         }
         case IDC_EMPEZAR:   if (g.pantalla == PANT_INICIO) Inicio_Empezar(); return 0;
@@ -374,6 +389,7 @@ static LRESULT CALLBACK VentanaProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             if (g.pantalla == PANT_INICIO && g.hayPartida && Pregunta(T_CONFIRMA_NUEVO) == IDYES) Partida_Reiniciar();
             return 0;
         case IDC_COMPROBAR: Reto_Comprobar(); return 0;
+        case IDC_REVISAR:   Reto_Revisar(); return 0;
         case IDC_ABRIR:     AbrirCaso(); return 0;
         case IDC_PISTA1:    Reto_Pista(1); return 0;
         case IDC_PISTA2:    Reto_Pista(2); return 0;

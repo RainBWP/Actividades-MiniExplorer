@@ -329,9 +329,15 @@ static void CarpetaDe(const WCHAR *ruta, WCHAR *out)
 /* Busca en la carpeta del archivo uno normal (no carpeta, <= 2 MB) con ese md5. Escribe su ruta. */
 static BOOL BuscarPorMd5(const WCHAR *ruta, const WCHAR *md5, WCHAR *encontrado)
 {
-    WCHAR carpeta[RUTA], patron[RUTA];
-    if (!md5 || !md5[0]) return FALSE;
+    WCHAR carpeta[RUTA];
     CarpetaDe(ruta, carpeta);
+    return Carpeta_BuscarMd5(carpeta, md5, encontrado);
+}
+
+BOOL Carpeta_BuscarMd5(const WCHAR *carpeta, const WCHAR *md5, WCHAR *encontrado)
+{
+    WCHAR patron[RUTA];
+    if (!md5 || !md5[0]) return FALSE;
     if (!Ruta_Unir(patron, carpeta, L"*")) return FALSE;
     WIN32_FIND_DATAW fd;
     HANDLE f = FindFirstFileW(patron, &fd);

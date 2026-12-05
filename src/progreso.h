@@ -19,5 +19,6 @@ int   Limpieza_Ejecutar(void);             /* cuántos elementos quedaron (sin c
 BOOL  Caso_Crear(Juego *j);                /* Caso_<archivo>_<hex> en Documentos (o respaldo) */
 BOOL  Caso_Asegurar(Juego *j);             /* al continuar: si ya no existe, la vuelve a crear */
 BOOL  Presente(const WCHAR *ruta);         /* existe, o está renombrado en la misma carpeta (por md5) */
+BOOL  Carpeta_BuscarMd5(const WCHAR *carpeta, const WCHAR *md5, WCHAR *encontrado); /* archivo con ese md5 */
 
 #endif

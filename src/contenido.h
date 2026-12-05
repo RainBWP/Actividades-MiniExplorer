@@ -59,6 +59,11 @@
 #define T_LIBRETA         L"libreta"
 #define T_ESCRIBE_ALGO    L"escribe una contraseña primero."
 #define T_SIN_ARCHIVOS    L"no pude crear los archivos de este puzzle. avísale a tu maestro."
+#define T_P11_DOBLE       L"*%ls.bmp* tiene la extensión dos veces. revisa la pista 2."
+#define T_P11_FALTA       L"falta *%ls*."
+#define T_P11_MAL         L"*%ls* no es la foto correcta."
+#define T_P11_SOBRAN      L"en *%ls* sobran fotos: deja solo las 5."
+#define T_P11_SIN_CARPETA L"no encuentro la carpeta *%ls*."
 #define T_NO_ABRE         L"no pude abrir la carpeta. búscala en el explorador: %ls"
 #define T_FALLO1          L"todavía no, sigue investigando."
 #define T_FALLO2          L"casi, revisa otra vez."
@@ -307,6 +312,37 @@ static const WCHAR *k_expCosa[] = {
 static const WCHAR *k_expSenuelo[] = { L"llave: CANDADO\n", L"clav: PUERTA\n", L"clave secreta: no aquí\n" };
 #define EXP_CLAVE    L"clave: BRUJULA\n"
 #define EXP_BUSCAR   L"clave:"
+
+/* Puzzle 6 */
+#define P6_TEXTO     L"TORMENTA"
+
+/* Puzzle 7 (la carta no menciona el año) */
+#define CARTA_TEXTO  L"Querida Lucía:\n\nTe escribo desde la casa de los abuelos. Aquí todavía no llega el internet, " \
+                     L"así que mando esta carta en un disquete.\n\nEl verano está muy caluroso y ya terminé de " \
+                     L"leer todos los cómics del tío Beto. Mañana vamos al río.\n\nTu primo,\nMateo\n"
+
+/* Puzzle 8: un recuerdo por archivo (orden de las letras M, A, R, I, P, O, S, A) */
+static const WCHAR k_p8letras[8] = { L'M', L'A', L'R', L'I', L'P', L'O', L'S', L'A' };
+static const WCHAR *k_p8texto[8] = {
+    L"Hoy encontré una caja vieja en el desván.\n",
+    L"Adentro había fotos de un viaje a la playa.\n",
+    L"En una foto sale un insecto de alas naranjas en una flor.\n",
+    L"Mi mamá dice que ese día llovió en la tarde.\n",
+    L"Guardé las fotos en un álbum nuevo.\n",
+    L"Le pregunté a mi abuela quién tomó la foto.\n",
+    L"Dijo que fue el vecino, con su cámara de rollo.\n",
+    L"Al final pegué esa foto en la portada del álbum.\n"
+};
+
+/* Puzzle 9 y 10 */
+#define CODIGO_TEXTO  L"Mensaje interceptado: 01011010\nEstá en binario.\n"
+#define RUIDO_TEXTO   L"Transmisión con interferencia:\nXMXUXRXCXIXEXLXAXGXOX\n"
+
+/* Puzzle 11: nombres feos de las 5 fotos */
+static const WCHAR *k_p11nombre[5] = {
+    L"IMG_20230714_093512.bmp", L"foto final (2).bmp", L"copia de copia.bmp", L"asdfgh.bmp", L"nueva.bmp"
+};
+#define P11_DESTINO  L"Viaje_%02d.bmp"
 
 /* Puzzle 14 cuando la Papelera no está disponible */
 static const WCHAR k_instr14b[] =

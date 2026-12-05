@@ -42,5 +42,16 @@ BOOL  Archivo_Leer(const WCHAR *ruta, BYTE **datos, DWORD *n, DWORD maximo);    
 int   Utf8ConBom(const WCHAR *texto, BYTE **out);         /* \n -> \r\n, con BOM; HeapFree; -1 si falla */
 int   Utf8(const WCHAR *texto, BYTE **out);               /* sin BOM y sin cambiar saltos; HeapFree */
 WCHAR *DesdeUtf8(const BYTE *datos, DWORD n);             /* salta el BOM; HeapFree */
+BOOL  PonerFechaFt(const WCHAR *ruta, ULONGLONG ftUtc);   /* creación, acceso y modificación */
+BOOL  PonerFechaLocal(const WCHAR *ruta, const SYSTEMTIME *local);
+
+/* ---------- Lienzo para las imágenes BMP de evidencia (24 bits) ---------- */
+typedef struct { int w, h; HDC dc; HBITMAP bmp; HGDIOBJ viejo; BYTE *bits; } Lienzo;
+BOOL  Lienzo_Crear(Lienzo *l, int w, int h, COLORREF fondo);
+void  Lienzo_Texto(Lienzo *l, const WCHAR *t, RECT r, int px, COLORREF c, BOOL sinSuavizado, UINT formato);
+void  Lienzo_Trazo(Lienzo *l, const POINT *p, int n, int grosor, COLORREF c);
+void  Lienzo_Elipse(Lienzo *l, int cx, int cy, int r, int grosor, COLORREF c);
+int   Lienzo_Bytes(Lienzo *l, BYTE **out);                 /* archivo .bmp completo; HeapFree */
+void  Lienzo_Liberar(Lienzo *l);
 
 #endif

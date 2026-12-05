@@ -330,6 +330,7 @@ void Ui_CrearControles(HWND hwnd)
     ui.hBtnNuevo     = CrearBoton(hwnd, IDC_NUEVO, T_NUEVO, FALSE);
     ui.hEditClave    = CrearEdit(hwnd, IDC_CLAVE, 0, 60, T_AYUDA_CLAVE);
     ui.hBtnComprobar = CrearBoton(hwnd, IDC_COMPROBAR, T_COMPROBAR, FALSE);
+    ui.hBtnRevisar   = CrearBoton(hwnd, IDC_REVISAR, T_REVISAR, FALSE);
     ui.hBtnAbrir     = CrearBoton(hwnd, IDC_ABRIR, T_ABRIR, FALSE);
     ui.hBtnPista1    = CrearBoton(hwnd, IDC_PISTA1, L"", FALSE);
     ui.hBtnPista2    = CrearBoton(hwnd, IDC_PISTA2, L"", FALSE);
@@ -426,9 +427,11 @@ void Ui_Distribuir(void)
     ColocarBoton(ui.hBtnContinuar, inicio && g.hayPartida, R(60, 340, 200, 52));
     ColocarBoton(ui.hBtnNuevo, inicio && g.hayPartida, R(280, 340, 240, 52));
 
+    BOOL conClave = Puzzle_TieneClave(g.actual);          /* el 11 se revisa con un botón */
     rcMarcoClave = R(36, 304, 560, 52);
-    ColocarEdit(ui.hEditClave, jugando, rcMarcoClave);
-    ColocarBoton(ui.hBtnComprobar, jugando, R(612, 304, 252, 52));
+    ColocarEdit(ui.hEditClave, jugando && conClave, rcMarcoClave);
+    ColocarBoton(ui.hBtnComprobar, jugando && conClave, R(612, 304, 252, 52));
+    ColocarBoton(ui.hBtnRevisar, jugando && !conClave, R(36, 304, 252, 52));
     ColocarBoton(ui.hBtnAbrir, jugando, R(36, 420, 300, 52));
     ColocarBoton(ui.hBtnPista1, jugando, R(352, 420, 248, 52));
     ColocarBoton(ui.hBtnPista2, jugando, R(616, 420, 248, 52));
@@ -815,8 +818,9 @@ static void PintarPuzzle(HDC dc)
         if (g.tipoMsg == MSG_CASI) {
             RECT r = R(36, 366, 828, 44);
             Caja(dc, r, ui.t.fondo, ui.t.acento, S(5));
-            InflateRect(&r, -S(16), 0);
-            Texto(dc, g.mensaje, r, ui.fTextoB, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
+            InflateRect(&r, -S(16), -S(5));
+            TextoRicoAjustado(dc, g.mensaje, r, ui.fTextoB, ui.fTextoB, ui.fChicoB, ui.fChicoB, NULL, NULL, TRUE,
+                              ui.t.texto, ui.t.fondo);
         } else if (g.tipoMsg == MSG_INFO) {
             TextoRicoAjustado(dc, g.mensaje, R(36, 366, 828, 44), ui.fTexto, ui.fTextoB, ui.fChico, ui.fChicoB,
                               NULL, NULL, TRUE, ui.t.texto, ui.t.fondo);

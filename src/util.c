@@ -371,6 +371,166 @@ WCHAR *DesdeUtf8(const BYTE *datos, DWORD n)
     return t;
 }
 
+/* ================= Fechas de archivo ================= */
+
+BOOL PonerFechaFt(const WCHAR *ruta, ULONGLONG ftUtc)
+{
+    FILETIME ft = { (DWORD)(ftUtc & 0xFFFFFFFFu), (DWORD)(ftUtc >> 32) };
+    HANDLE h = CreateFileW(ruta, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (h == INVALID_HANDLE_VALUE) return FALSE;
+    BOOL ok = SetFileTime(h, &ft, &ft, &ft);
+    CloseHandle(h);
+    return ok;
+}
+
+/* La fecha se da en hora local (como la muestra el Explorador) */
+BOOL PonerFechaLocal(const WCHAR *ruta, const SYSTEMTIME *local)
+{
+    SYSTEMTIME utc;
+    FILETIME ft;
+    if (!TzSpecificLocalTimeToSystemTime(NULL, local, &utc) || !SystemTimeToFileTime(&utc, &ft)) return FALSE;
+    return PonerFechaFt(ruta, ((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime);
+}
+
+/* ================= Lienzo BMP ================= */
+
+BOOL Lienzo_Crear(Lienzo *l, int w, int h, COLORREF fondo)
+{
+    ZeroMemory(l, sizeof *l);
+    BITMAPINFO bi;
+    ZeroMemory(&bi, sizeof bi);
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = h;                 /* positivo: filas de abajo hacia arriba, como el .bmp */
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 24;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void *bits = NULL;
+    l->dc = CreateCompatibleDC(NULL);
+    if (!l->dc) return FALSE;
+    l->bmp = CreateDIBSection(l->dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (!l->bmp || !bits) { DeleteDC(l->dc); l->dc = NULL; return FALSE; }
+    l->viejo = SelectObject(l->dc, l->bmp);
+    l->bits = (BYTE *)bits;
+    l->w = w;
+    l->h = h;
+    RECT r = { 0, 0, w, h };
+    HBRUSH b = CreateSolidBrush(fondo);
+    FillRect(l->dc, &r, b);
+    DeleteObject(b);
+    return TRUE;
+}
+
+static HFONT FuenteEvidencia(int px, BOOL sinSuavizado)
+{
+    static int black = -1;                     /* ¿existe Segoe UI Black? */
+    if (black < 0) {
+        WCHAR real[LF_FACESIZE] = L"";
+        HFONT f = CreateFontW(-20, 0, 0, 0, FW_BLACK, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                              CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI Black");
+        HDC dc = GetDC(NULL);
+        HGDIOBJ v = SelectObject(dc, f);
+        GetTextFaceW(dc, LF_FACESIZE, real);
+        SelectObject(dc, v);
+        ReleaseDC(NULL, dc);
+        DeleteObject(f);
+        black = Cad_IgualSinMayus(real, L"Segoe UI Black") ? 1 : 0;
+    }
+    return CreateFontW(-px, 0, 0, 0, FW_BLACK, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                       CLIP_DEFAULT_PRECIS, sinSuavizado ? NONANTIALIASED_QUALITY : ANTIALIASED_QUALITY,
+                       DEFAULT_PITCH | FF_SWISS, black ? L"Segoe UI Black" : L"Arial Black");
+}
+
+/* Texto negro (o del color dado); en una sola línea baja de 4 en 4 hasta que quepa */
+void Lienzo_Texto(Lienzo *l, const WCHAR *t, RECT r, int px, COLORREF c, BOOL sinSuavizado, UINT formato)
+{
+    HFONT f = NULL;
+    for (;;) {
+        f = FuenteEvidencia(px, sinSuavizado);
+        if (!(formato & DT_SINGLELINE) || px <= 12) break;
+        RECT m = { 0, 0, 0, 0 };
+        HGDIOBJ v = SelectObject(l->dc, f);
+        DrawTextW(l->dc, t, -1, &m, DT_SINGLELINE | DT_CALCRECT | DT_NOPREFIX);
+        SelectObject(l->dc, v);
+        if (m.right <= r.right - r.left) break;
+        DeleteObject(f);
+        px -= 4;
+    }
+    HGDIOBJ v = SelectObject(l->dc, f);
+    SetTextColor(l->dc, c);
+    SetBkMode(l->dc, TRANSPARENT);
+    DrawTextW(l->dc, t, -1, &r, formato | DT_NOPREFIX);
+    SelectObject(l->dc, v);
+    DeleteObject(f);
+}
+
+static HPEN PlumaRedonda(int grosor, COLORREF c)
+{
+    LOGBRUSH lb = { BS_SOLID, c, 0 };
+    return ExtCreatePen(PS_GEOMETRIC | PS_SOLID | PS_ENDCAP_ROUND | PS_JOIN_ROUND, (DWORD)grosor, &lb, 0, NULL);
+}
+
+void Lienzo_Trazo(Lienzo *l, const POINT *p, int n, int grosor, COLORREF c)
+{
+    HPEN pen = PlumaRedonda(grosor, c);
+    HGDIOBJ v = SelectObject(l->dc, pen);
+    Polyline(l->dc, p, n);
+    SelectObject(l->dc, v);
+    DeleteObject(pen);
+}
+
+void Lienzo_Elipse(Lienzo *l, int cx, int cy, int r, int grosor, COLORREF c)
+{
+    HPEN pen = PlumaRedonda(grosor, c);
+    HGDIOBJ vp = SelectObject(l->dc, pen), vb = SelectObject(l->dc, GetStockObject(NULL_BRUSH));
+    Ellipse(l->dc, cx - r, cy - r, cx + r, cy + r);
+    SelectObject(l->dc, vp);
+    SelectObject(l->dc, vb);
+    DeleteObject(pen);
+}
+
+/* BITMAPFILEHEADER + BITMAPINFOHEADER + píxeles (las filas de un DIB ya vienen alineadas a 4 bytes) */
+int Lienzo_Bytes(Lienzo *l, BYTE **out)
+{
+    *out = NULL;
+    GdiFlush();
+    DWORD fila = (DWORD)((l->w * 3 + 3) & ~3), pix = fila * (DWORD)l->h;
+    DWORD cab = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER), total = cab + pix;
+    BYTE *b = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, total);
+    if (!b) return -1;
+    BITMAPFILEHEADER bf;
+    BITMAPINFOHEADER bi;
+    ZeroMemory(&bf, sizeof bf);
+    ZeroMemory(&bi, sizeof bi);
+    bf.bfType = 0x4D42;                        /* "BM" */
+    bf.bfSize = total;
+    bf.bfOffBits = cab;
+    bi.biSize = sizeof bi;
+    bi.biWidth = l->w;
+    bi.biHeight = l->h;
+    bi.biPlanes = 1;
+    bi.biBitCount = 24;
+    bi.biCompression = BI_RGB;
+    bi.biSizeImage = pix;
+    bi.biXPelsPerMeter = bi.biYPelsPerMeter = 3780;   /* 96 ppp */
+    memcpy(b, &bf, sizeof bf);
+    memcpy(b + sizeof bf, &bi, sizeof bi);
+    memcpy(b + cab, l->bits, pix);
+    *out = b;
+    return (int)total;
+}
+
+void Lienzo_Liberar(Lienzo *l)
+{
+    if (l->dc) {
+        SelectObject(l->dc, l->viejo);
+        DeleteDC(l->dc);
+    }
+    if (l->bmp) DeleteObject(l->bmp);
+    ZeroMemory(l, sizeof *l);
+}
+
 /* Ruta real (SHGetKnownFolderPath) y nombre que muestra el Explorador ("Documentos") */
 BOOL Ruta_Conocida(const KNOWNFOLDERID *id, WCHAR *ruta, WCHAR *mostrar)
 {
