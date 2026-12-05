@@ -10,6 +10,8 @@ void   Ui_PrepararBoton(HWND boton, BOOL invertido);   /* botón owner-draw con 
 void   Ui_CrearControles(HWND hwnd);
 void   Ui_AjustarDpi(HWND hwnd, UINT dpi, const RECT *sugerido);
 void   Ui_Distribuir(void);
+void   Ui_ActualizarPistas(void);
+void   Ui_RepintarTiempo(void);
 void   Ui_Pintar(HWND hwnd, HDC hdc);
 void   Ui_DibujarBoton(const DRAWITEMSTRUCT *di);
 HBRUSH Ui_ColorEdit(HDC hdc);

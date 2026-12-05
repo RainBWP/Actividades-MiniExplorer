@@ -27,5 +27,15 @@ void  Formatear(const WCHAR *plantilla, const WCHAR *a0, const WCHAR *a1, WCHAR 
 /* ---------- Rutas ---------- */
 BOOL  Ruta_Unir(WCHAR *out, const WCHAR *carpeta, const WCHAR *nombre);
 BOOL  Ruta_Conocida(const KNOWNFOLDERID *id, WCHAR *ruta, WCHAR *mostrar); /* ruta real y nombre del Explorador */
+BOOL  Ruta_EsCarpeta(const WCHAR *ruta);
+BOOL  Ruta_EsArchivo(const WCHAR *ruta);
+BOOL  CarpetaEscribible(const WCHAR *carpeta);           /* crea y borra un archivo de prueba */
+
+/* ---------- Archivos ---------- */
+BOOL  Archivo_Escribir(const WCHAR *ruta, const void *datos, DWORD n, DWORD atributos); /* CREATE_NEW */
+BOOL  Archivo_Leer(const WCHAR *ruta, BYTE **datos, DWORD *n, DWORD maximo);           /* HeapFree */
+int   Utf8ConBom(const WCHAR *texto, BYTE **out);         /* \n -> \r\n, con BOM; HeapFree; -1 si falla */
+int   Utf8(const WCHAR *texto, BYTE **out);               /* sin BOM y sin cambiar saltos; HeapFree */
+WCHAR *DesdeUtf8(const BYTE *datos, DWORD n);             /* salta el BOM; HeapFree */
 
 #endif

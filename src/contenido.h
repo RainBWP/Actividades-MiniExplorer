@@ -32,6 +32,48 @@
 #define T_FALTA_NOMBRE_T  L"falta tu nombre"
 #define T_FALTA_NOMBRE    L"escribe tu nombre (al menos 2 letras) para empezar."
 
+/* Partida guardada */
+#define T_PARTIDA_FMT     L"ya tienes una partida guardada: %ls \x00B7 %ls"
+#define T_PARTIDA_PUZ_FMT L"puzzle %d de 16"
+#define T_PARTIDA_META    L"frase final"
+#define T_PARTIDA_RES     L"resultados"
+#define T_PARTIDA_BONUS   L"bonus"
+#define T_CONTINUAR       L"continuar"
+#define T_NUEVO           L"empezar de nuevo"
+#define T_CONFIRMA_NUEVO  L"se borrarán los archivos del caso y tu avance. ¿empezar de nuevo?"
+#define T_CORRUPTO        L"tu avance guardado se cambió a mano y no lo puedo usar. ¿quieres empezar de nuevo?"
+#define T_SIN_CARPETA     L"no pude crear la carpeta del caso en documentos, descargas ni en tu carpeta de usuario. avísale a tu maestro."
+#define T_SIN_GUARDAR     L"no pude guardar tu avance. avísale a tu maestro."
+
+/* ---------- Pantalla de puzzle ---------- */
+#define T_TIEMPO          L"tiempo"
+#define T_CASO_FMT        L"carpeta del caso: *%ls*"
+#define T_AYUDA_CLAVE     L"escribe la contraseña"
+#define T_COMPROBAR       L"comprobar"
+#define T_REVISAR         L"revisar"
+#define T_ABRIR           L"abrir carpeta del caso"
+#define T_PISTA_FMT       L"pista %d"
+#define T_PISTA_EN_FMT    L"pista %d en %ls"
+#define T_PISTA_ABIERTA   L"pista %d abierta"
+#define T_PISTA_ETIQ      L"*pista %d* %ls"
+#define T_LIBRETA         L"libreta"
+#define T_ESCRIBE_ALGO    L"escribe una contraseña primero."
+#define T_NO_ABRE         L"no pude abrir la carpeta. búscala en el explorador: %ls"
+#define T_FALLO1          L"todavía no, sigue investigando."
+#define T_FALLO2          L"casi, revisa otra vez."
+#define T_FALLO3          L"esa no es, pero vas bien."
+#define T_FALLO4          L"intenta de otra forma."
+#define T_CORRECTO        L"correcto"
+#define T_SALTADO         L"saltado"
+#define T_GANASTE_FMT     L"ganaste la letra *%lc*"
+#define T_SALTADO_FMT     L"el maestro saltó este puzzle. te toca la letra *%lc*"
+#define T_SABIAS          L"¿sabías que...?"
+#define T_SIGUIENTE       L"siguiente puzzle"
+#define T_IR_META         L"ir a la frase final"
+#define T_BONUS_RESUELTO  L"bonus resuelto"
+#define T_VOLVER_LISTA    L"volver a la lista"
+#define T_DEV_CLAVE_FMT   L"dev \x00B7 clave: %ls"
+
 /* ---------- Tabla de puzzles (solo puzzles.c define CONTENIDO_TABLAS) ---------- */
 #ifdef CONTENIDO_TABLAS
 

@@ -324,14 +324,22 @@ static HWND CrearEdit(HWND padre, int id, DWORD estilo, int limite, const WCHAR 
 void Ui_CrearControles(HWND hwnd)
 {
     Ui_LeerTema();
-    ui.hEditNombre = CrearEdit(hwnd, IDC_NOMBRE, 0, 30, T_AYUDA_NOMBRE);
-    ui.hBtnEmpezar = CrearBoton(hwnd, IDC_EMPEZAR, T_EMPEZAR, FALSE);
+    ui.hEditNombre   = CrearEdit(hwnd, IDC_NOMBRE, 0, 30, T_AYUDA_NOMBRE);
+    ui.hBtnEmpezar   = CrearBoton(hwnd, IDC_EMPEZAR, T_EMPEZAR, FALSE);
+    ui.hBtnContinuar = CrearBoton(hwnd, IDC_CONTINUAR, T_CONTINUAR, FALSE);
+    ui.hBtnNuevo     = CrearBoton(hwnd, IDC_NUEVO, T_NUEVO, FALSE);
+    ui.hEditClave    = CrearEdit(hwnd, IDC_CLAVE, 0, 60, T_AYUDA_CLAVE);
+    ui.hBtnComprobar = CrearBoton(hwnd, IDC_COMPROBAR, T_COMPROBAR, FALSE);
+    ui.hBtnAbrir     = CrearBoton(hwnd, IDC_ABRIR, T_ABRIR, FALSE);
+    ui.hBtnPista1    = CrearBoton(hwnd, IDC_PISTA1, L"", FALSE);
+    ui.hBtnPista2    = CrearBoton(hwnd, IDC_PISTA2, L"", FALSE);
+    ui.hBtnSiguiente = CrearBoton(hwnd, IDC_SIGUIENTE, T_SIGUIENTE, TRUE);   /* va sobre el bloque invertido */
 }
 
 /* ================= Distribución ================= */
 
 /* Marcos de los campos de texto (los pinta la ventana principal) */
-static RECT rcMarcoNombre;
+static RECT rcMarcoNombre, rcMarcoClave;
 
 static void Colocar(HWND h, BOOL visible, RECT r)
 {
@@ -369,14 +377,66 @@ static void ColocarEdit(HWND e, BOOL visible, RECT marco)
     Colocar(e, TRUE, r);
 }
 
+/* Cambia el texto de un botón solo si es distinto (evita parpadeo cada segundo) */
+static void TextoBoton(HWND b, const WCHAR *t)
+{
+    WCHAR actual[64];
+    GetWindowTextW(b, actual, N(actual));
+    if (wcscmp(actual, t)) SetWindowTextW(b, t);
+}
+
+static void Habilitar(HWND b, BOOL si)
+{
+    if (!IsWindowEnabled(b) == !si) return;           /* ya está como se pide */
+    if (!si && GetFocus() == b) SetFocus(g.hwnd);
+    EnableWindow(b, si);
+}
+
+/* Texto y estado de los botones de pista según el tiempo activo del reto */
+void Ui_ActualizarPistas(void)
+{
+    if (!ui.hBtnPista1) return;
+    DWORD seg = g.reg[g.actual].seg;
+    HWND b[2] = { ui.hBtnPista1, ui.hBtnPista2 };
+    DWORD umbral[2] = { PISTA1_SEG, PISTA2_SEG };
+    for (int i = 0; i < 2; i++) {
+        WCHAR t[64], falta[16];
+        BOOL abierta = (g.reg[g.actual].pistas & (1 << i)) != 0, lista = seg >= umbral[i];
+        if (abierta) StringCchPrintfW(t, N(t), T_PISTA_ABIERTA, i + 1);
+        else if (lista) StringCchPrintfW(t, N(t), T_PISTA_FMT, i + 1);
+        else {
+            FormatoTiempo(umbral[i] - seg, falta, N(falta));
+            StringCchPrintfW(t, N(t), T_PISTA_EN_FMT, i + 1, falta);
+        }
+        TextoBoton(b[i], t);
+        Habilitar(b[i], lista && !abierta);
+    }
+}
+
 void Ui_Distribuir(void)
 {
     if (!ui.hBtnEmpezar) return;
     BOOL inicio = g.pantalla == PANT_INICIO;
+    BOOL puzzle = g.pantalla == PANT_PUZZLE;
+    BOOL jugando = puzzle && !g.resuelto;
 
     rcMarcoNombre = R(36, 192, 520, 60);
     ColocarEdit(ui.hEditNombre, inicio, rcMarcoNombre);
     ColocarBoton(ui.hBtnEmpezar, inicio, R(580, 192, 220, 60));
+    ColocarBoton(ui.hBtnContinuar, inicio && g.hayPartida, R(60, 340, 200, 52));
+    ColocarBoton(ui.hBtnNuevo, inicio && g.hayPartida, R(280, 340, 240, 52));
+
+    rcMarcoClave = R(36, 304, 560, 52);
+    ColocarEdit(ui.hEditClave, jugando, rcMarcoClave);
+    ColocarBoton(ui.hBtnComprobar, jugando, R(612, 304, 252, 52));
+    ColocarBoton(ui.hBtnAbrir, jugando, R(36, 420, 300, 52));
+    ColocarBoton(ui.hBtnPista1, jugando, R(352, 420, 248, 52));
+    ColocarBoton(ui.hBtnPista2, jugando, R(616, 420, 248, 52));
+    if (puzzle) Ui_ActualizarPistas();
+
+    const WCHAR *sig = g.actual >= PUZ_B1 ? T_VOLVER_LISTA : g.actual == NUM_PUZZLES ? T_IR_META : T_SIGUIENTE;
+    TextoBoton(ui.hBtnSiguiente, sig);
+    ColocarBoton(ui.hBtnSiguiente, puzzle && g.resuelto, R(604, 508, 236, 52));
 }
 
 /* ================= Primitivas de dibujo (todo recto) ================= */
@@ -415,6 +475,15 @@ static void Texto(HDC dc, const WCHAR *t, RECT r, HFONT f, COLORREF c, UINT form
     SelectObject(dc, v);
 }
 
+static int AnchoTexto(HDC dc, const WCHAR *t, HFONT f)
+{
+    SIZE sz;
+    HGDIOBJ v = SelectObject(dc, f);
+    GetTextExtentPoint32W(dc, t, (int)wcslen(t), &sz);
+    SelectObject(dc, v);
+    return sz.cx;
+}
+
 /* Pluma de trazo con remates y uniones redondeados (estilo coolicons) */
 static HPEN Pluma(int grosor, COLORREF c)
 {
@@ -441,9 +510,151 @@ static void IconoLupa(HDC dc, int x, int y, int tam, int grosor, COLORREF c)
     DeleteObject(m);
 }
 
+/* Carpeta de trazo: pestaña arriba a la izquierda y cuerpo */
+static void IconoCarpeta(HDC dc, int x, int y, int w, int h, COLORREF c)
+{
+    HPEN p = Pluma(S(3), c);
+    HGDIOBJ vp = SelectObject(dc, p), vb = SelectObject(dc, GetStockObject(NULL_BRUSH));
+    int t = h / 4;
+    POINT pt[7] = { { x, y + h }, { x, y }, { x + w * 2 / 5, y }, { x + w / 2, y + t },
+                    { x + w, y + t }, { x + w, y + h }, { x, y + h } };
+    Polyline(dc, pt, 7);
+    SelectObject(dc, vp);
+    SelectObject(dc, vb);
+    DeleteObject(p);
+}
+
+static void IconoPalomita(HDC dc, int cx, int cy, int tam, COLORREF c)
+{
+    HPEN p = Pluma(S(8), c);
+    HGDIOBJ vp = SelectObject(dc, p);
+    POINT pt[3] = { { cx - tam / 2, cy }, { cx - tam / 7, cy + tam * 3 / 8 }, { cx + tam / 2, cy - tam * 3 / 8 } };
+    Polyline(dc, pt, 3);
+    SelectObject(dc, vp);
+    DeleteObject(p);
+}
+
+/* ---------- Texto con chips ----------
+   Lo que va entre *asteriscos* se dibuja como "chip" invertido (fondo color de texto).
+   Respeta \n, parte por palabras y corta palabras muy largas (rutas). Devuelve el alto usado. */
+typedef struct { const WCHAR *s; int n; BOOL neg, esp, ini, fin; int saltos; } Pieza;
+#define MAX_PIEZAS 512
+
+static int TextoRico(HDC dc, const WCHAR *texto, RECT rc, HFONT fN, HFONT fB,
+                     COLORREF col, COLORREF chip, COLORREF colChip, BOOL dibujar)
+{
+    static Pieza pz[MAX_PIEZAS];
+    int np = 0, saltos = 0;
+    BOOL neg = FALSE, esp = FALSE;
+    for (const WCHAR *p = texto; *p && np < MAX_PIEZAS;) {
+        if (*p == L'*') { neg = !neg; p++; continue; }
+        if (*p == L' ') { esp = TRUE; p++; continue; }
+        if (*p == L'\n') { saltos++; esp = FALSE; p++; continue; }
+        const WCHAR *ini = p;
+        while (*p && *p != L'*' && *p != L' ' && *p != L'\n') p++;
+        pz[np].s = ini; pz[np].n = (int)(p - ini); pz[np].neg = neg; pz[np].esp = esp; pz[np].saltos = saltos;
+        np++;
+        esp = FALSE;
+        saltos = 0;
+    }
+    for (int k = 0; k < np; k++) {
+        pz[k].ini = pz[k].neg && (k == 0 || !pz[k - 1].neg || pz[k].saltos);
+        pz[k].fin = pz[k].neg && (k == np - 1 || !pz[k + 1].neg || pz[k + 1].saltos);
+    }
+    HGDIOBJ viejo = SelectObject(dc, fN);
+    TEXTMETRICW tm;
+    GetTextMetricsW(dc, &tm);
+    SIZE sz;
+    GetTextExtentPoint32W(dc, L" ", 1, &sz);
+    int wEsp = sz.cx, alto = tm.tmHeight, lh = tm.tmHeight + S(7), pad = S(5);
+    int x = rc.left, y = rc.top;
+    BOOL prevNeg = FALSE;
+    int finChipX = -1;            /* dónde terminó el último chip de la línea (para cerrarlo al saltar) */
+    SetBkMode(dc, TRANSPARENT);
+
+#define NUEVA_LINEA() do { \
+        if (dibujar && finChipX >= 0) { RECT cierre = { finChipX, y, finChipX + pad, y + alto }; Rect(dc, cierre, chip); } \
+        finChipX = -1; x = rc.left; y += lh; prevNeg = FALSE; } while (0)
+
+    for (int i = 0; i < np;) {
+        if (pz[i].saltos && i > 0) { NUEVA_LINEA(); y += lh * (pz[i].saltos - 1) + S(4); }
+        int j = i + 1;
+        while (j < np && !pz[j].esp && !pz[j].saltos) j++;
+        int wPal = 0;
+        for (int k = i; k < j; k++) {
+            SelectObject(dc, pz[k].neg ? fB : fN);
+            GetTextExtentPoint32W(dc, pz[k].s, pz[k].n, &sz);
+            wPal += sz.cx + (pz[k].neg && (pz[k].ini || x == rc.left) ? pad : 0) + (pz[k].fin ? pad : 0);
+        }
+        int wE = (x > rc.left && pz[i].esp) ? wEsp : 0;
+        if (x > rc.left && x + wE + wPal > rc.right) { NUEVA_LINEA(); wE = 0; }
+        if (dibujar && wE && prevNeg && pz[i].neg) {          /* el chip sigue sobre el espacio */
+            RECT m = { x, y, x + wE, y + alto };
+            Rect(dc, m, chip);
+        }
+        x += wE;
+        for (int k = i; k < j; k++) {
+            const WCHAR *s = pz[k].s;
+            int n = pz[k].n;
+            SelectObject(dc, pz[k].neg ? fB : fN);
+            while (n > 0) {
+                int padL = pz[k].neg && (pz[k].ini || x == rc.left || s != pz[k].s) ? pad : 0;
+                int padR = pz[k].fin ? pad : 0;
+                int cabe = 0;
+                GetTextExtentExPointW(dc, s, n, rc.right - x - padL - padR, &cabe, NULL, &sz);
+                BOOL todo = cabe >= n;
+                if (!todo) {
+                    padR = 0;
+                    GetTextExtentExPointW(dc, s, n, rc.right - x - padL, &cabe, NULL, &sz);
+                    if (cabe == 0 && x > rc.left) { NUEVA_LINEA(); continue; }
+                    if (cabe == 0) cabe = 1;
+                    if (cabe >= n) { cabe = n; todo = TRUE; }
+                }
+                GetTextExtentPoint32W(dc, s, cabe, &sz);
+                int w = padL + sz.cx + (todo ? padR : 0);
+                if (dibujar) {
+                    if (pz[k].neg) {
+                        RECT m = { x, y, x + w, y + alto };
+                        Rect(dc, m, chip);
+                        SetTextColor(dc, colChip);
+                    } else {
+                        SetTextColor(dc, col);
+                    }
+                    TextOutW(dc, x + padL, y, s, cabe);
+                }
+                x += w;
+                finChipX = (pz[k].neg && !(todo && padR)) ? x : -1;
+                s += cabe;
+                n -= cabe;
+                if (n > 0) NUEVA_LINEA();
+            }
+            prevNeg = pz[k].neg;
+        }
+        i = j;
+    }
+    if (dibujar && finChipX >= 0) { RECT cierre = { finChipX, y, finChipX + pad, y + alto }; Rect(dc, cierre, chip); }
+#undef NUEVA_LINEA
+    SelectObject(dc, viejo);
+    return (y + alto) - rc.top;
+}
+
+/* Prueba la fuente grande y, si no cabe, las siguientes; dibuja centrado vertical (o arriba).
+   col = color del texto; los chips usan col de fondo y 'fondo' de letra. */
+static void TextoRicoAjustado(HDC dc, const WCHAR *t, RECT rc, HFONT fN, HFONT fB, HFONT fN2, HFONT fB2,
+                              HFONT fN3, HFONT fB3, BOOL centrar, COLORREF col, COLORREF fondo)
+{
+    int alto = rc.bottom - rc.top;
+    int h = TextoRico(dc, t, rc, fN, fB, 0, 0, 0, FALSE);
+    if (h > alto && fN2) { fN = fN2; fB = fB2; h = TextoRico(dc, t, rc, fN, fB, 0, 0, 0, FALSE); }
+    if (h > alto && fN3) { fN = fN3; fB = fB3; h = TextoRico(dc, t, rc, fN, fB, 0, 0, 0, FALSE); }
+    RECT r = rc;
+    if (centrar && h < alto) r.top += (alto - h) / 2;
+    TextoRico(dc, t, r, fN, fB, col, col, fondo, TRUE);
+}
+
 /* ================= Pantallas ================= */
 
-/* Header invertido: kicker + TÍTULO + subtítulo (solo el header los lleva) */
+/* Header invertido: kicker + TÍTULO + subtítulo; a la derecha la lupa (inicio) o el cronómetro */
 static void PintarHeader(HDC dc, const WCHAR *kicker, const WCHAR *subtitulo)
 {
     COLORREF fondo = ui.t.texto, tinta = ui.t.fondo;
@@ -451,10 +662,51 @@ static void PintarHeader(HDC dc, const WCHAR *kicker, const WCHAR *subtitulo)
     Rect(dc, h, fondo);
     Texto(dc, kicker, R(36, 12, 600, 28), ui.fKicker, tinta, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
     Texto(dc, L"DETECTIVE DIGITAL", R(34, 36, 640, 56), ui.fTitulo, tinta, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
-    Texto(dc, subtitulo, R(36, 90, 620, 28), ui.fSubHeader, tinta,
+    Texto(dc, subtitulo, R(36, 90, 520, 28), ui.fSubHeader, tinta,
           DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
-    if (g.pantalla == PANT_INICIO)
+    if (g.pantalla == PANT_INICIO) {
         IconoLupa(dc, S(764), S(26), S(80), S(9), tinta);
+        return;
+    }
+    if (g.pantalla == PANT_PUZZLE) {
+        WCHAR t[16];
+        FormatoTiempo(g.reg[g.actual].seg, t, N(t));
+        Texto(dc, T_TIEMPO, R(664, 12, 200, 28), ui.fKicker, tinta, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+        Texto(dc, t, R(564, 32, 300, 66), ui.fNotaHeader, tinta, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+#ifdef DEV
+        WCHAR clave[128], linea[160];
+        Puzzle_ClaveMostrable(g.actual, clave, N(clave));
+        StringCchPrintfW(linea, N(linea), T_DEV_CLAVE_FMT, clave[0] ? clave : L"-");
+        Texto(dc, linea, R(564, 96, 300, 22), ui.fChico, tinta, DT_SINGLELINE | DT_VCENTER | DT_RIGHT | DT_END_ELLIPSIS);
+#endif
+    }
+}
+
+/* 16 celdas: hecho = relleno texto; actual = borde 5 texto; pendiente = borde 3 gris */
+static void PintarProgreso(HDC dc)
+{
+    int total = NUM_PUZZLES;
+    int x0 = S(36), x1 = S(864), y0 = S(136), y1 = S(164), gap = S(6);
+    int ancho = (x1 - x0 - gap * (total - 1)) / total;
+    for (int i = 0; i < total; i++) {
+        int id = i + 1;
+        RECT r = { x0 + i * (ancho + gap), y0, x0 + i * (ancho + gap) + ancho, y1 };
+        if (i == total - 1) r.right = x1;
+        BOOL hecho = g.reg[id].estado != EST_PENDIENTE;
+        BOOL actual = id == g.actual && !hecho;
+        WCHAR t[4];
+        StringCchPrintfW(t, 4, L"%d", id);
+        if (hecho) {
+            Caja(dc, r, ui.t.texto, ui.t.texto, 0);
+            Texto(dc, t, r, ui.fChicoB, ui.t.fondo, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+        } else if (actual) {
+            Caja(dc, r, ui.t.fondo, ui.t.texto, S(5));
+            Texto(dc, t, r, ui.fChicoB, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+        } else {
+            Caja(dc, r, ui.t.fondo, ui.t.deshab, S(3));
+            Texto(dc, t, r, ui.fChico, ui.t.deshab, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+        }
+    }
 }
 
 /* Marco de campo de texto: borde blanco de 5px; con foco, contorno de 2px separado 2px */
@@ -475,20 +727,117 @@ static void PintarInicio(HDC dc)
     Texto(dc, T_ESCRIBE_NOMBRE, R(36, 148, 600, 36), ui.fH2, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
     PintarMarcoEdit(dc, ui.hEditNombre, rcMarcoNombre);
 
-    Texto(dc, T_COMO_SE_JUEGA, R(36, 292, 600, 36), ui.fH2, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
-    static const WCHAR *titulos[3] = { T_PASO1_T, T_PASO2_T, T_PASO3_T };
-    static const WCHAR *textos[3]  = { T_PASO1, T_PASO2, T_PASO3 };
-    for (int i = 0; i < 3; i++) {
-        RECT col = R(36 + i * 282, 338, 264, 140);
-        RECT barra = { col.left, col.top, col.right, col.top + S(5) };
-        Rect(dc, barra, ui.t.texto);
-        RECT rt = { col.left, col.top + S(16), col.right, col.top + S(48) };
-        Texto(dc, titulos[i], rt, ui.fH3, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
-        RECT rd = { col.left, col.top + S(54), col.right - S(8), col.bottom };
-        Texto(dc, textos[i], rd, ui.fTexto, ui.t.texto, DT_WORDBREAK | DT_LEFT);
+    if (g.hayPartida) {                         /* partida guardada: continuar o empezar de nuevo */
+        WCHAR donde[48], tiempo[16], t[160];
+        if (g.partidaPuzzle == -2) Cad_Copiar(donde, N(donde), T_PARTIDA_RES);
+        else if (g.partidaPuzzle == -3 || g.partidaPuzzle >= PUZ_B1) Cad_Copiar(donde, N(donde), T_PARTIDA_BONUS);
+        else if (g.partidaPuzzle == PUZ_META) Cad_Copiar(donde, N(donde), T_PARTIDA_META);
+        else StringCchPrintfW(donde, N(donde), T_PARTIDA_PUZ_FMT, g.partidaPuzzle);
+        FormatoTiempo(g.partidaSeg, tiempo, N(tiempo));
+        StringCchPrintfW(t, N(t), T_PARTIDA_FMT, donde, tiempo);
+        Caja(dc, R(36, 280, 828, 128), ui.t.fondo, ui.t.acento, S(5));
+        Texto(dc, t, R(60, 292, 780, 36), ui.fTextoB, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
+    } else {
+        Texto(dc, T_COMO_SE_JUEGA, R(36, 292, 600, 36), ui.fH2, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+        static const WCHAR *titulos[3] = { T_PASO1_T, T_PASO2_T, T_PASO3_T };
+        static const WCHAR *textos[3]  = { T_PASO1, T_PASO2, T_PASO3 };
+        for (int i = 0; i < 3; i++) {
+            RECT col = R(36 + i * 282, 338, 264, 140);
+            RECT barra = { col.left, col.top, col.right, col.top + S(5) };
+            Rect(dc, barra, ui.t.texto);
+            RECT rt = { col.left, col.top + S(16), col.right, col.top + S(48) };
+            Texto(dc, titulos[i], rt, ui.fH3, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+            RECT rd = { col.left, col.top + S(54), col.right - S(8), col.bottom };
+            Texto(dc, textos[i], rd, ui.fTexto, ui.t.texto, DT_WORDBREAK | DT_LEFT);
+        }
     }
     Texto(dc, T_NOTA_PISTAS, R(36, 506, 828, 30), ui.fTexto, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
     Texto(dc, T_NOTA_GUARDA, R(36, 538, 828, 30), ui.fTextoB, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+}
+
+/* Libreta: las 16 letras; ganada = ficha invertida, pendiente = borde gris */
+static void PintarLibreta(HDC dc)
+{
+    Texto(dc, T_LIBRETA, R(36, 584, 100, 44), ui.fH3, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+    for (int i = 1; i <= NUM_PUZZLES; i++) {
+        RECT r = R(140 + (i - 1) * 42, 586, 36, 40);
+        if (g.reg[i].estado != EST_PENDIENTE) {
+            WCHAR t[2] = { Puzzle_Letra(i), 0 };
+            Caja(dc, r, ui.t.texto, ui.t.texto, 0);
+            Texto(dc, t, r, ui.fH2, ui.t.fondo, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+        } else {
+            Caja(dc, r, ui.t.fondo, ui.t.deshab, S(3));
+        }
+    }
+}
+
+/* Bloque invertido de acierto: letra ganada, "¿sabías que?" y botón siguiente */
+static void PintarAcierto(HDC dc)
+{
+    COLORREF bloque = ui.t.texto, tinta = ui.t.fondo;
+    Caja(dc, R(36, 304, 828, 268), bloque, bloque, 0);
+    WCHAR letra = Puzzle_Letra(g.actual), t[160];
+    if (letra) {
+        WCHAR l[2] = { letra, 0 };
+        Texto(dc, l, R(60, 320, 170, 200), ui.fLetraGrande, tinta, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+        StringCchPrintfW(t, N(t), g.reg[g.actual].estado == EST_SALTADO ? T_SALTADO_FMT : T_GANASTE_FMT, letra);
+    } else {
+        RECT r = R(60, 320, 170, 200);
+        IconoPalomita(dc, (r.left + r.right) / 2, (r.top + r.bottom) / 2, S(110), tinta);
+        Cad_Copiar(t, N(t), T_BONUS_RESUELTO);
+    }
+    Texto(dc, g.reg[g.actual].estado == EST_SALTADO ? T_SALTADO : T_CORRECTO, R(250, 320, 590, 44), ui.fH1, tinta,
+          DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+    TextoRico(dc, t, R(250, 372, 590, 30), ui.fTexto, ui.fTextoB, tinta, tinta, bloque, TRUE);
+    const WCHAR *sabias = Puzzle_Sabias(g.actual);
+    if (sabias) {
+        Texto(dc, T_SABIAS, R(250, 408, 590, 28), ui.fH3, tinta, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+        TextoRicoAjustado(dc, sabias, R(250, 438, 590, 64), ui.fTexto, ui.fTextoB, ui.fChico, ui.fChicoB,
+                          NULL, NULL, FALSE, tinta, bloque);
+    }
+}
+
+static void PintarPuzzle(HDC dc)
+{
+    WCHAR kicker[64], t[RUTA + 64];
+    Puzzle_Kicker(g.actual, kicker, N(kicker));
+    PintarHeader(dc, kicker, Puzzle_Titulo(g.actual));
+    PintarProgreso(dc);
+    TextoRicoAjustado(dc, g.instr, R(36, 176, 828, 92), ui.fInstr, ui.fInstrB, ui.fInstr22, ui.fInstr22B,
+                      ui.fTexto, ui.fTextoB, FALSE, ui.t.texto, ui.t.fondo);
+    StringCchPrintfW(t, N(t), T_CASO_FMT, g.casoMostrar);
+    TextoRico(dc, t, R(36, 272, 828, 24), ui.fChico, ui.fChicoB, ui.t.texto, ui.t.texto, ui.t.fondo, TRUE);
+
+    if (g.resuelto) {
+        PintarAcierto(dc);
+    } else {
+        PintarMarcoEdit(dc, ui.hEditClave, rcMarcoClave);
+        if (g.tipoMsg == MSG_CASI) {
+            RECT r = R(36, 366, 828, 44);
+            Caja(dc, r, ui.t.fondo, ui.t.acento, S(5));
+            InflateRect(&r, -S(16), 0);
+            Texto(dc, g.mensaje, r, ui.fTextoB, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
+        } else if (g.tipoMsg == MSG_INFO) {
+            TextoRicoAjustado(dc, g.mensaje, R(36, 366, 828, 44), ui.fTexto, ui.fTextoB, ui.fChico, ui.fChicoB,
+                              NULL, NULL, TRUE, ui.t.texto, ui.t.fondo);
+        }
+        int abiertas = g.reg[g.actual].pistas & 3;
+        if (abiertas) {
+            WCHAR caja[1400] = L"", p[700];
+            for (int i = 0; i < 2; i++) {
+                if (!(abiertas & (1 << i))) continue;
+                StringCchPrintfW(p, N(p), T_PISTA_ETIQ, i + 1, g.pistaTxt[i]);
+                if (caja[0]) StringCchCatW(caja, N(caja), L"\n");
+                StringCchCatW(caja, N(caja), p);
+            }
+            RECT r = R(36, 484, 828, 88);
+            Caja(dc, r, ui.t.fondo, ui.t.acento, S(5));
+            InflateRect(&r, -S(16), -S(10));
+            TextoRicoAjustado(dc, caja, r, ui.fTexto, ui.fTextoB, ui.fChico, ui.fChicoB, NULL, NULL, TRUE,
+                              ui.t.texto, ui.t.fondo);
+        }
+    }
+    if (g.actual <= NUM_PUZZLES) PintarLibreta(dc);
 }
 
 void Ui_Pintar(HWND hwnd, HDC hdc)
@@ -500,10 +849,20 @@ void Ui_Pintar(HWND hwnd, HDC hdc)
     HGDIOBJ vb = SelectObject(dc, bmp);
     Rect(dc, cli, ui.t.fondo);
     if (g.pantalla == PANT_INICIO) PintarInicio(dc);
+    else if (g.pantalla == PANT_PUZZLE) PintarPuzzle(dc);
+    else PintarHeader(dc, T_PARTIDA_RES, g.nombre);          /* resultados y bonus: etapas 6 y 7 */
     BitBlt(hdc, 0, 0, cli.right, cli.bottom, dc, 0, 0, SRCCOPY);
     SelectObject(dc, vb);
     DeleteObject(bmp);
     DeleteDC(dc);
+}
+
+/* Cada segundo: solo el cronómetro del header y los botones de pista */
+void Ui_RepintarTiempo(void)
+{
+    RECT r = R(560, 0, 340, HEADER_H);
+    InvalidateRect(g.hwnd, &r, FALSE);
+    if (g.pantalla == PANT_PUZZLE && !g.resuelto) Ui_ActualizarPistas();
 }
 
 /* ================= Botón RainBW (owner-draw) =================
@@ -533,7 +892,15 @@ void Ui_DibujarBoton(const DRAWITEMSTRUCT *di)
     WCHAR t[64];
     GetWindowTextW(di->hwndItem, t, 64);
     if (pulsado) OffsetRect(&cuerpo, 0, S(1));
-    Texto(dc, t, cuerpo, ui.fBoton, tinta, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+    if (GetDlgCtrlID(di->hwndItem) == IDC_ABRIR) {      /* icono de carpeta a la izquierda del texto */
+        int ic = S(20), sep = S(10), wt = AnchoTexto(dc, t, ui.fBoton);
+        int x = (cuerpo.left + cuerpo.right - (ic + sep + wt)) / 2, cy = (cuerpo.top + cuerpo.bottom) / 2;
+        IconoCarpeta(dc, x, cy - ic * 4 / 10, ic, ic * 8 / 10, tinta);
+        cuerpo.left = x + ic + sep;
+        Texto(dc, t, cuerpo, ui.fBoton, tinta, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+    } else {
+        Texto(dc, t, cuerpo, ui.fBoton, tinta, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+    }
     BitBlt(di->hDC, di->rcItem.left, di->rcItem.top, w, h, dc, 0, 0, SRCCOPY);
     SelectObject(dc, vb);
     DeleteObject(bmp);

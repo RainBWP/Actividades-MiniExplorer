@@ -25,6 +25,8 @@
 #include <bcrypt.h>
 #include <strsafe.h>
 #include <wchar.h>
+#include <stdlib.h>
+#include <stdarg.h>
 #include "recursos.h"
 
 /* ---------- Constantes generales ---------- */

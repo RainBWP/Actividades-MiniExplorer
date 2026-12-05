@@ -3,13 +3,214 @@
 #include "contenido.h"
 
 Juego g;
+static Juego guardado;                     /* partida leída del progreso, en espera de "continuar" */
 
-/* ================= Flujo del juego ================= */
+static const WCHAR *k_fallo[] = { T_FALLO1, T_FALLO2, T_FALLO3, T_FALLO4 };
+
+/* ================= Utilidades del flujo ================= */
 
 static void Refrescar(void)
 {
     Ui_Distribuir();
     InvalidateRect(g.hwnd, NULL, FALSE);
+}
+
+static void Mensaje(TipoMensaje tipo, const WCHAR *t)
+{
+    g.tipoMsg = tipo;
+    Cad_Copiar(g.mensaje, N(g.mensaje), t);
+    InvalidateRect(g.hwnd, NULL, FALSE);
+}
+
+/* Frase al azar de una lista, sin repetir la anterior */
+static const WCHAR *Frase(const WCHAR **lista, int n)
+{
+    static int anterior = -1;
+    int i = (int)Azar((UINT)n);
+    if (n > 1 && i == anterior) i = (i + 1) % n;
+    anterior = i;
+    return lista[i];
+}
+
+static int Pregunta(const WCHAR *t)
+{
+    return MessageBoxW(g.hwnd, t, APP_TITULO, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
+}
+
+static void Aviso(const WCHAR *t)
+{
+    MessageBoxW(g.hwnd, t, APP_TITULO, MB_OK | MB_ICONINFORMATION);
+}
+
+static void Guardar(void)
+{
+    static BOOL avisado = FALSE;
+    if (g.pantalla == PANT_INICIO || !g.nombre[0]) return;
+    if (!Progreso_Guardar(&g) && !avisado) {
+        avisado = TRUE;
+        Aviso(T_SIN_GUARDAR);
+    }
+}
+
+/* Suma del tiempo activo de los puzzles 1..17 */
+static DWORD TiempoTotal(const Juego *j)
+{
+    DWORD s = 0;
+    for (int i = 1; i <= PUZ_META; i++) s += j->reg[i].seg;
+    return s;
+}
+
+/* Control que debe tener el foco si no hay uno guardado */
+static HWND FocoPorDefecto(void)
+{
+    if (g.pantalla == PANT_INICIO) return ui.hEditNombre;
+    if (g.pantalla == PANT_PUZZLE) return g.resuelto ? ui.hBtnSiguiente : ui.hEditClave;
+    return g.hwnd;
+}
+
+/* ================= Retos ================= */
+
+static void Reto_Entrar(int id)
+{
+    g.pantalla = PANT_PUZZLE;
+    g.actual = id;
+    g.resuelto = g.reg[id].estado != EST_PENDIENTE;
+    g.msAcum = (ULONGLONG)g.reg[id].seg * 1000;
+    g.ultimoTick = GetTickCount64();
+    g.tipoMsg = MSG_NINGUNO;
+    g.mensaje[0] = 0;
+    SetWindowTextW(ui.hEditClave, L"");
+    g.preparado = Puzzle_Preparar(id);
+    Guardar();
+    Refrescar();
+    SetFocus(FocoPorDefecto());
+}
+
+static void Ir_Resultados(void)
+{
+    g.pantalla = PANT_RESULTADOS;
+    g.resuelto = FALSE;
+    Guardar();
+    Refrescar();
+    SetFocus(g.hwnd);
+}
+
+static void Reto_Acierto(Estado estado)
+{
+    g.reg[g.actual].seg = (DWORD)(g.msAcum / 1000);
+    g.reg[g.actual].estado = estado;
+    g.resuelto = TRUE;
+    g.tipoMsg = MSG_NINGUNO;
+    if (g.actual == PUZ_META) {
+        GetLocalTime(&g.fin);
+        g.hayFin = TRUE;
+        Ir_Resultados();
+        return;
+    }
+    Guardar();
+    Refrescar();
+    SetFocus(ui.hBtnSiguiente);
+}
+
+static void Reto_Comprobar(void)
+{
+    WCHAR t[128];
+    if (g.pantalla != PANT_PUZZLE || g.resuelto) return;
+    GetWindowTextW(ui.hEditClave, t, N(t));
+    Cad_Recortar(t);
+    if (!t[0]) { Mensaje(MSG_INFO, T_ESCRIBE_ALGO); SetFocus(ui.hEditClave); return; }
+    if (Puzzle_Comprobar(t)) { Reto_Acierto(EST_RESUELTO); return; }
+    g.reg[g.actual].fallos++;
+    Mensaje(MSG_CASI, Frase(k_fallo, N(k_fallo)));
+    SendMessageW(ui.hEditClave, EM_SETSEL, 0, -1);
+    SetFocus(ui.hEditClave);
+    Guardar();
+}
+
+static void Reto_Pista(int n)
+{
+    if (g.pantalla != PANT_PUZZLE || g.resuelto) return;
+    DWORD umbral = n == 1 ? PISTA1_SEG : PISTA2_SEG;
+    if (g.reg[g.actual].seg < umbral) return;
+    g.reg[g.actual].pistas |= (1 << (n - 1));
+    Guardar();
+    Refrescar();
+    SetFocus(ui.hEditClave);
+}
+
+static void Reto_Siguiente(void)
+{
+    if (!g.resuelto) return;
+    if (g.actual < PUZ_META) Reto_Entrar(g.actual + 1);
+    else Ir_Resultados();
+}
+
+#ifdef DEV
+/* F9 en DEV (y luego el modo maestro): el puzzle queda como saltado y da la letra */
+static void Reto_Saltar(void)
+{
+    if (g.pantalla != PANT_PUZZLE || g.resuelto) return;
+    Reto_Acierto(EST_SALTADO);
+}
+#endif
+
+static void AbrirCaso(void)
+{
+    if (!Caso_Asegurar(&g)) { Aviso(T_SIN_CARPETA); return; }
+    INT_PTR r = (INT_PTR)ShellExecuteW(g.hwnd, L"open", g.caso, NULL, NULL, SW_SHOWNORMAL);
+    if (r <= 32) {
+        WCHAR t[RUTA + 96];
+        StringCchPrintfW(t, N(t), T_NO_ABRE, g.caso);
+        Aviso(t);
+    }
+}
+
+/* ================= Inicio y partidas ================= */
+
+static void Partida_Nueva(void)
+{
+    HINSTANCE hInst = g.hInst;
+    HWND hwnd = g.hwnd;
+    WCHAR nombre[32], archivo[32];
+    Cad_Copiar(nombre, N(nombre), g.nombre);
+    Cad_Copiar(archivo, N(archivo), g.archivo);
+    ZeroMemory(&g, sizeof g);
+    g.hInst = hInst;
+    g.hwnd = hwnd;
+    g.limpiezaPendientes = -1;
+    Cad_Copiar(g.nombre, N(g.nombre), nombre);
+    Cad_Copiar(g.archivo, N(g.archivo), archivo);
+    Juego_NuevosDatos(&g);
+    GetLocalTime(&g.inicio);
+    if (!Caso_Crear(&g)) {
+        Aviso(T_SIN_CARPETA);
+        g.pantalla = PANT_INICIO;
+        g.nombre[0] = 0;
+        Refrescar();
+        return;
+    }
+    Reto_Entrar(1);
+}
+
+/* Borra lo de una partida anterior (solo lo que la app creó) y empieza otra */
+static void Partida_Reiniciar(void)
+{
+    Limpieza_Ejecutar();
+    Progreso_Borrar();
+    Partida_Nueva();
+}
+
+static void Partida_Continuar(void)
+{
+    HINSTANCE hInst = g.hInst;
+    HWND hwnd = g.hwnd;
+    g = guardado;
+    g.hInst = hInst;
+    g.hwnd = hwnd;
+    g.limpiezaPendientes = -1;
+    if (!Caso_Asegurar(&g)) { Aviso(T_SIN_CARPETA); g.pantalla = PANT_INICIO; Refrescar(); return; }
+    if (g.pantalla == PANT_PUZZLE) Reto_Entrar(g.actual);
+    else { Guardar(); Refrescar(); SetFocus(g.hwnd); }
 }
 
 static void AvisoNombre(void)
@@ -19,12 +220,11 @@ static void AvisoNombre(void)
     SetFocus(ui.hEditNombre);
 }
 
-/* "empezar": valida el nombre (2-30 caracteres, y que sirva para nombres de archivo) */
+/* "empezar": valida el nombre y busca si ya tiene una partida guardada */
 static void Inicio_Empezar(void)
 {
     WCHAR nombre[64], archivo[32];
     GetWindowTextW(ui.hEditNombre, nombre, N(nombre));
-    Cad_Recortar(nombre);
     for (WCHAR *p = nombre; *p; p++) if (*p == L'*' || *p == L'|' || *p == L'=') *p = L' ';
     Cad_Recortar(nombre);
     if (wcslen(nombre) < 2 || wcslen(nombre) > 30 || !NombreParaArchivo(nombre, archivo, N(archivo))) {
@@ -33,17 +233,48 @@ static void Inicio_Empezar(void)
     }
     Cad_Copiar(g.nombre, N(g.nombre), nombre);
     Cad_Copiar(g.archivo, N(g.archivo), archivo);
-    Refrescar();
+    Progreso_Rutas(archivo);
+
+    guardado.hInst = g.hInst;
+    guardado.hwnd = g.hwnd;
+    EstadoProgreso e = Progreso_Cargar(&guardado);
+    if (e == PRG_OK) {
+        g.hayPartida = TRUE;
+        g.partidaPuzzle = guardado.pantalla == PANT_RESULTADOS ? -2 :
+                          guardado.pantalla == PANT_BONUS ? -3 : guardado.actual;
+        g.partidaSeg = TiempoTotal(&guardado);
+        Refrescar();
+        SetFocus(ui.hBtnContinuar);
+    } else if (e == PRG_CORRUPTO) {
+        if (Pregunta(T_CORRUPTO) == IDYES) Partida_Reiniciar();
+        else SetFocus(ui.hEditNombre);
+    } else {
+        Partida_Reiniciar();                   /* limpia restos de un manifiesto huérfano */
+    }
+}
+
+/* ================= Tiempo ================= */
+
+/* Tiempo activo: corre con el puzzle en pantalla (aunque la ventana esté atrás o minimizada).
+   Cada tic suma como máximo 5 s, para que una suspensión de la PC no lo infle. */
+static void Tic(void)
+{
+    static int cuenta = 0;
+    ULONGLONG ahora = GetTickCount64();
+    ULONGLONG paso = ahora - g.ultimoTick;
+    g.ultimoTick = ahora;
+    if (g.pantalla != PANT_PUZZLE || g.resuelto) return;
+    if (paso > 5000) paso = 5000;
+    g.msAcum += paso;
+    DWORD seg = (DWORD)(g.msAcum / 1000);
+    if (seg != g.reg[g.actual].seg) {
+        g.reg[g.actual].seg = seg;
+        Ui_RepintarTiempo();
+    }
+    if (++cuenta >= 30) { cuenta = 0; Guardar(); }
 }
 
 /* ================= Ventana principal ================= */
-
-/* Control que debe tener el foco si no hay uno guardado */
-static HWND FocoPorDefecto(void)
-{
-    if (g.pantalla == PANT_INICIO) return ui.hEditNombre;
-    return g.hwnd;
-}
 
 static LRESULT CALLBACK VentanaProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
@@ -80,13 +311,6 @@ static LRESULT CALLBACK VentanaProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         }
         break;
 
-    case WM_SETFOCUS:                        /* en el inicio, el foco siempre va al campo del nombre */
-        if (g.pantalla == PANT_INICIO && ui.hEditNombre && IsWindowVisible(ui.hEditNombre)) {
-            SetFocus(ui.hEditNombre);
-            return 0;
-        }
-        break;
-
     case WM_SETTINGCHANGE:                   /* el usuario cambió entre modo claro y oscuro */
         if (lParam && Cad_IgualSinMayus((LPCWSTR)lParam, L"ImmersiveColorSet") && Ui_LeerTema())
             Ui_AplicarTema(hwnd);
@@ -94,6 +318,10 @@ static LRESULT CALLBACK VentanaProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 
     case WM_DPICHANGED:
         Ui_AjustarDpi(hwnd, HIWORD(wParam), (const RECT *)lParam);
+        return 0;
+
+    case WM_TIMER:
+        if (wParam == ID_TIMER) Tic();
         return 0;
 
     case WM_ERASEBKGND:
@@ -122,6 +350,10 @@ static LRESULT CALLBACK VentanaProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
     case WM_COMMAND: {
         int id = LOWORD(wParam), cod = HIWORD(wParam);
         if (cod == EN_SETFOCUS || cod == EN_KILLFOCUS) { InvalidateRect(hwnd, NULL, FALSE); return 0; }
+        if (cod == EN_CHANGE) {
+            if (id == IDC_NOMBRE && g.hayPartida) { g.hayPartida = FALSE; Refrescar(); }
+            return 0;
+        }
         switch (id) {
         case IDOK: {                             /* Enter */
             HWND f = GetFocus();
@@ -132,21 +364,50 @@ static LRESULT CALLBACK VentanaProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 if (IsWindowEnabled(f) && IsWindowVisible(f))
                     SendMessageW(hwnd, WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(f), BN_CLICKED), (LPARAM)f);
             } else if (g.pantalla == PANT_INICIO) Inicio_Empezar();
+            else if (g.pantalla == PANT_PUZZLE) Reto_Comprobar();
             return 0;
         }
-        case IDC_EMPEZAR:
-            if (g.pantalla == PANT_INICIO) Inicio_Empezar();
+        case IDC_EMPEZAR:   if (g.pantalla == PANT_INICIO) Inicio_Empezar(); return 0;
+        case IDC_CONTINUAR: if (g.pantalla == PANT_INICIO && g.hayPartida) Partida_Continuar(); return 0;
+        case IDC_NUEVO:
+            if (g.pantalla == PANT_INICIO && g.hayPartida && Pregunta(T_CONFIRMA_NUEVO) == IDYES) Partida_Reiniciar();
             return 0;
+        case IDC_COMPROBAR: Reto_Comprobar(); return 0;
+        case IDC_ABRIR:     AbrirCaso(); return 0;
+        case IDC_PISTA1:    Reto_Pista(1); return 0;
+        case IDC_PISTA2:    Reto_Pista(2); return 0;
+        case IDC_SIGUIENTE: Reto_Siguiente(); return 0;
         }
         break;
     }
 
+    case WM_CLOSE:
+        Guardar();                               /* cerrar NO limpia: se sigue otro día */
+        DestroyWindow(hwnd);
+        return 0;
+
+    case WM_ENDSESSION:
+        if (wParam) Guardar();
+        return 0;
+
     case WM_DESTROY:
+        KillTimer(hwnd, ID_TIMER);
         Ui_Liberar();
         PostQuitMessage(0);
         return 0;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+/* Atajos globales antes de IsDialogMessage. DEV: F9 salta el puzzle en pantalla. */
+static BOOL PreTraducir(const MSG *m)
+{
+    if (m->message != WM_KEYDOWN) return FALSE;
+    if (m->hwnd != g.hwnd && !IsChild(g.hwnd, m->hwnd)) return FALSE;
+#ifdef DEV
+    if (m->wParam == VK_F9) { Reto_Saltar(); return TRUE; }
+#endif
+    return FALSE;
 }
 
 int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE prev, PWSTR cmd, int mostrar)
@@ -199,9 +460,12 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE prev, PWSTR cmd, int mostrar)
     ShowWindow(hwnd, mostrar);
     UpdateWindow(hwnd);
     SetFocus(ui.hEditNombre);
+    g.ultimoTick = GetTickCount64();
+    SetTimer(hwnd, ID_TIMER, 1000, NULL);
 
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        if (PreTraducir(&msg)) continue;
         if (IsDialogMessageW(hwnd, &msg)) continue;
         TranslateMessage(&msg);
         DispatchMessageW(&msg);

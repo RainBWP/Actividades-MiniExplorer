@@ -224,6 +224,125 @@ BOOL Ruta_Unir(WCHAR *out, const WCHAR *carpeta, const WCHAR *nombre)
     return SUCCEEDED(StringCchPrintfW(out, RUTA, L"%ls\\%ls", carpeta, nombre)) && wcslen(out) < MAX_PATH - 1;
 }
 
+BOOL Ruta_EsCarpeta(const WCHAR *ruta)
+{
+    DWORD at = GetFileAttributesW(ruta);
+    return at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+BOOL Ruta_EsArchivo(const WCHAR *ruta)
+{
+    DWORD at = GetFileAttributesW(ruta);
+    return at != INVALID_FILE_ATTRIBUTES && !(at & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+/* ¿Se puede escribir de verdad? (el acceso controlado de Defender puede dejar crear la carpeta pero no
+   escribir en ella). El archivo de prueba se borra solo al cerrarlo. */
+BOOL CarpetaEscribible(const WCHAR *carpeta)
+{
+    WCHAR prueba[RUTA];
+    if (!Ruta_Unir(prueba, carpeta, L"prueba_escritura.tmp")) return FALSE;
+    HANDLE h = CreateFileW(prueba, GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                           FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL);
+    if (h == INVALID_HANDLE_VALUE) return FALSE;
+    DWORD escritos = 0;
+    BOOL ok = WriteFile(h, "ok", 2, &escritos, NULL) && escritos == 2;
+    CloseHandle(h);
+    return ok;
+}
+
+/* ================= Archivos ================= */
+
+/* Crea un archivo NUEVO (nunca sobrescribe). Si falla a medias, lo borra. */
+BOOL Archivo_Escribir(const WCHAR *ruta, const void *datos, DWORD n, DWORD atributos)
+{
+    DWORD escritos = 0;
+    HANDLE h = CreateFileW(ruta, GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                           atributos ? atributos : FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return FALSE;
+    BOOL ok = n == 0 || (WriteFile(h, datos, n, &escritos, NULL) && escritos == n);
+    CloseHandle(h);
+    if (!ok) {
+        SetFileAttributesW(ruta, FILE_ATTRIBUTE_NORMAL);
+        DeleteFileW(ruta);
+    }
+    return ok;
+}
+
+BOOL Archivo_Leer(const WCHAR *ruta, BYTE **datos, DWORD *n, DWORD maximo)
+{
+    *datos = NULL;
+    *n = 0;
+    HANDLE h = CreateFileW(ruta, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return FALSE;
+    LARGE_INTEGER tam;
+    BOOL ok = FALSE;
+    if (GetFileSizeEx(h, &tam) && tam.QuadPart <= (LONGLONG)maximo) {
+        DWORD t = (DWORD)tam.QuadPart, leidos = 0;
+        BYTE *b = HeapAlloc(GetProcessHeap(), 0, t + 2);
+        if (b && (t == 0 || (ReadFile(h, b, t, &leidos, NULL) && leidos == t))) {
+            b[t] = 0; b[t + 1] = 0;
+            *datos = b;
+            *n = t;
+            ok = TRUE;
+        } else if (b) {
+            HeapFree(GetProcessHeap(), 0, b);
+        }
+    }
+    CloseHandle(h);
+    return ok;
+}
+
+int Utf8(const WCHAR *texto, BYTE **out)
+{
+    *out = NULL;
+    int n = WideCharToMultiByte(CP_UTF8, 0, texto, -1, NULL, 0, NULL, NULL);
+    if (n <= 0) return -1;
+    BYTE *b = HeapAlloc(GetProcessHeap(), 0, (size_t)n);
+    if (!b) return -1;
+    WideCharToMultiByte(CP_UTF8, 0, texto, -1, (char *)b, n, NULL, NULL);
+    *out = b;
+    return n - 1;                                         /* sin el nulo final */
+}
+
+/* Para los .txt que genera la app: el Bloc de notas muestra bien los acentos con el BOM */
+int Utf8ConBom(const WCHAR *texto, BYTE **out)
+{
+    size_t len = wcslen(texto), extra = 0;
+    for (size_t i = 0; i < len; i++) if (texto[i] == L'\n' && (i == 0 || texto[i - 1] != L'\r')) extra++;
+    WCHAR *crlf = HeapAlloc(GetProcessHeap(), 0, (len + extra + 1) * sizeof(WCHAR));
+    if (!crlf) return -1;
+    size_t k = 0;
+    for (size_t i = 0; i < len; i++) {
+        if (texto[i] == L'\n' && (i == 0 || texto[i - 1] != L'\r')) crlf[k++] = L'\r';
+        crlf[k++] = texto[i];
+    }
+    crlf[k] = 0;
+    BYTE *u = NULL;
+    int n = Utf8(crlf, &u);
+    HeapFree(GetProcessHeap(), 0, crlf);
+    if (n < 0) return -1;
+    BYTE *b = HeapAlloc(GetProcessHeap(), 0, (size_t)n + 3);
+    if (!b) { HeapFree(GetProcessHeap(), 0, u); return -1; }
+    b[0] = 0xEF; b[1] = 0xBB; b[2] = 0xBF;
+    memcpy(b + 3, u, (size_t)n);
+    HeapFree(GetProcessHeap(), 0, u);
+    *out = b;
+    return n + 3;
+}
+
+WCHAR *DesdeUtf8(const BYTE *datos, DWORD n)
+{
+    if (n >= 3 && datos[0] == 0xEF && datos[1] == 0xBB && datos[2] == 0xBF) { datos += 3; n -= 3; }
+    int m = n ? MultiByteToWideChar(CP_UTF8, 0, (const char *)datos, (int)n, NULL, 0) : 0;
+    WCHAR *t = HeapAlloc(GetProcessHeap(), 0, ((size_t)m + 1) * sizeof(WCHAR));
+    if (!t) return NULL;
+    if (m) MultiByteToWideChar(CP_UTF8, 0, (const char *)datos, (int)n, t, m);
+    t[m] = 0;
+    return t;
+}
+
 /* Ruta real (SHGetKnownFolderPath) y nombre que muestra el Explorador ("Documentos") */
 BOOL Ruta_Conocida(const KNOWNFOLDERID *id, WCHAR *ruta, WCHAR *mostrar)
 {
