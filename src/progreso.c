@@ -489,3 +489,106 @@ BOOL Caso_Asegurar(Juego *j)
     }
     return Caso_Crear(j);
 }
+
+/* ================= Resultado (Escritorio; si no se puede, Descargas) ================= */
+
+static void Fila(Buf *t, const WCHAR *num, int id, const Registro *r)
+{
+    WCHAR tiempo[16], pistas[8], fallos[8], titulo[64];
+    const WCHAR *estado = r->estado == EST_RESUELTO ? RES_RESUELTO : r->estado == EST_SALTADO ? RES_SALTADO : RES_PENDIENTE;
+    Cad_Copiar(titulo, N(titulo), Puzzle_Titulo(id));
+    if (r->estado == EST_PENDIENTE && r->seg == 0) {
+        Cad_Copiar(tiempo, N(tiempo), RES_VACIO);
+        Cad_Copiar(pistas, N(pistas), RES_VACIO);
+        Cad_Copiar(fallos, N(fallos), RES_VACIO);
+    } else {
+        FormatoTiempo(r->seg, tiempo, N(tiempo));
+        StringCchPrintfW(pistas, N(pistas), L"%d", ((r->pistas & 1) ? 1 : 0) + ((r->pistas & 2) ? 1 : 0));
+        StringCchPrintfW(fallos, N(fallos), L"%d", r->fallos);
+    }
+    T_Agregar(t, RES_FILA, num, titulo, tiempo, pistas, fallos, estado);
+}
+
+static BOOL EscribirResultado(const WCHAR *ruta, const BYTE *d, DWORD n)
+{
+    HANDLE h = CreateFileW(ruta, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return FALSE;
+    DWORD e = 0;
+    BOOL ok = WriteFile(h, d, n, &e, NULL) && e == n;
+    CloseHandle(h);
+    return ok;
+}
+
+/* ¿Es un resultado de la app? (su primera línea es la marca) */
+static BOOL EsResultado(const WCHAR *ruta)
+{
+    BYTE *b = NULL;
+    DWORD n = 0;
+    if (!Archivo_Leer(ruta, &b, &n, 64 * 1024)) return FALSE;
+    WCHAR *t = DesdeUtf8(b, n);
+    HeapFree(GetProcessHeap(), 0, b);
+    if (!t) return FALSE;
+    WCHAR *fin = wcspbrk(t, L"\r\n");
+    if (fin) *fin = 0;
+    BOOL si = wcscmp(t, MARCA_RESULTADO) == 0;
+    HeapFree(GetProcessHeap(), 0, t);
+    return si;
+}
+
+BOOL Resultado_Guardar(const Juego *j, WCHAR *mostrar, size_t cap)
+{
+    Buf t = { NULL, 0, 0 };
+    WCHAR total[16];
+    DWORD suma = 0;
+    for (int i = 1; i <= PUZ_META; i++) suma += j->reg[i].seg;
+    FormatoTiempo(suma, total, N(total));
+    T_Agregar(&t, L"%ls\n", MARCA_RESULTADO);
+    T_Agregar(&t, RES_NOMBRE, j->nombre);
+    T_Agregar(&t, RES_INICIO, j->inicio.wDay, j->inicio.wMonth, j->inicio.wYear, j->inicio.wHour, j->inicio.wMinute);
+    if (j->hayFin) T_Agregar(&t, RES_FIN, j->fin.wDay, j->fin.wMonth, j->fin.wYear, j->fin.wHour, j->fin.wMinute);
+    else T_Agregar(&t, RES_SIN_FIN);
+    T_Agregar(&t, RES_TOTAL, total);
+    T_Agregar(&t, RES_CABECERA);
+    for (int i = 1; i <= PUZ_META; i++) {
+        WCHAR num[8];
+        StringCchPrintfW(num, N(num), L"%d", i);
+        Fila(&t, num, i, &j->reg[i]);
+    }
+    int bonus = 0;
+    for (int i = 0; i < NUM_BONUS; i++) if (j->reg[PUZ_B1 + i].estado != EST_PENDIENTE) bonus++;
+    T_Agregar(&t, RES_BONUS, bonus, NUM_BONUS);
+    for (int i = 0; i < NUM_BONUS; i++) {
+        WCHAR num[8];
+        StringCchPrintfW(num, N(num), L"B%d", i + 1);
+        Fila(&t, num, PUZ_B1 + i, &j->reg[PUZ_B1 + i]);
+    }
+    if (!t.s) return FALSE;
+    BYTE *u = NULL;
+    int n = Utf8ConBom(t.s, &u);
+    T_Liberar(&t);
+    if (n < 0) return FALSE;
+
+    const KNOWNFOLDERID *ids[2] = { &FOLDERID_Desktop, &FOLDERID_Downloads };
+    BOOL ok = FALSE;
+    for (int c = 0; c < 2 && !ok; c++) {
+        WCHAR base[RUTA], nomCarpeta[64];
+        if (!Ruta_Conocida(ids[c], base, nomCarpeta)) continue;
+        for (int k = 1; k <= 9 && !ok; k++) {
+            WCHAR nombre[64], ruta[RUTA];
+            if (k == 1) StringCchPrintfW(nombre, N(nombre), L"resultado_%ls.txt", j->archivo);
+            else StringCchPrintfW(nombre, N(nombre), L"resultado_%ls_%d.txt", j->archivo, k);
+            if (!Ruta_Unir(ruta, base, nombre)) break;
+            /* Solo se sobrescribe un resultado de la app; si el nombre es de otro archivo, se usa _2.._9 */
+            if (GetFileAttributesW(ruta) != INVALID_FILE_ATTRIBUTES && !EsResultado(ruta)) continue;
+            if (EscribirResultado(ruta, u, (DWORD)n)) {
+                ok = TRUE;
+                StringCchPrintfW(mostrar, cap, L"%ls \x203A %ls", nomCarpeta, nombre);
+            } else {
+                break;                                   /* sin permiso en esta carpeta: la siguiente */
+            }
+        }
+    }
+    HeapFree(GetProcessHeap(), 0, u);
+    if (!ok) mostrar[0] = 0;
+    return ok;
+}

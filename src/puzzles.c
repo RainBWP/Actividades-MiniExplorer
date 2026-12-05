@@ -524,6 +524,63 @@ static BOOL Gen15(void)
     return Ruta_Unir(ruta, g.caso, g.d.nom[15][0]) && PonerFechaLocal(ruta, &f);
 }
 
+/* ================= Final ================= */
+
+/* Archivo de texto de tamaño exacto: BOM + "Código: xxxxxxxx" + relleno ASCII */
+static BOOL Registro16(const WCHAR *ruta, int tam, const WCHAR *bits)
+{
+    WCHAR linea[48];
+    BYTE *u = NULL;
+    StringCchPrintfW(linea, N(linea), P16_CODIGO, bits);
+    int n = Utf8ConBom(linea, &u);
+    if (n < 0 || n > tam) { if (u) HeapFree(GetProcessHeap(), 0, u); return FALSE; }
+    BYTE *b = HeapAlloc(GetProcessHeap(), 0, (size_t)tam);
+    if (!b) { HeapFree(GetProcessHeap(), 0, u); return FALSE; }
+    memcpy(b, u, (size_t)n);
+    HeapFree(GetProcessHeap(), 0, u);
+    static const char relleno[] = P16_RELLENO;
+    for (int i = n, k = 0; i < tam; i++, k++) b[i] = (BYTE)relleno[k % (int)(sizeof relleno - 1)];
+    BOOL ok = EscribirNuevo(ruta, b, (DWORD)tam, 0, L'A');
+    HeapFree(GetProcessHeap(), 0, b);
+    return ok;
+}
+
+static BOOL Gen16(void)
+{
+    /* Imagen con dos líneas, guardada como .dat */
+    Lienzo l;
+    BYTE *b = NULL;
+    if (!Lienzo_Crear(&l, 900, 300, EVID_BLANCO)) return FALSE;
+    RECT r1 = { 30, 40, 870, 150 }, r2 = { 30, 150, 870, 260 };
+    Lienzo_Texto(&l, P16_LINEA1, r1, 72, EVID_NEGRO, FALSE, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+    Lienzo_Texto(&l, P16_LINEA2, r2, 72, EVID_NEGRO, FALSE, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+    int n = Lienzo_Bytes(&l, &b);
+    Lienzo_Liberar(&l);
+    if (n < 0) return FALSE;
+    BOOL ok = CrearArchivo(16, 0, g.caso, L"evidencia_final.dat", b, (DWORD)n, 0, L'A');
+    HeapFree(GetProcessHeap(), 0, b);
+    if (!ok) return FALSE;
+
+    /* Boveda oculta con 10 registros; el más pesado tiene 01100100 (100) */
+    WCHAR dir[RUTA];
+    if (!CrearCarpeta(16, 1, g.caso, L"Boveda", FILE_ATTRIBUTE_HIDDEN, dir)) return FALSE;
+    for (int i = 0; i < 10; i++) {
+        WCHAR nombre[24], ruta[RUTA], bits[9];
+        StringCchPrintfW(nombre, N(nombre), L"registro_%02d.txt", i + 1);
+        if (!Ruta_Unir(ruta, dir, nombre)) return FALSE;
+        if (Presente(ruta) || GetFileAttributesW(ruta) != INVALID_FILE_ATTRIBUTES) continue;
+        if (i == g.d.p16mayor) Cad_Copiar(bits, N(bits), P16_BITS);
+        else {
+            UINT v;
+            do { v = Azar(256); } while (v == 100);
+            for (int k = 0; k < 8; k++) bits[k] = (v & (0x80u >> k)) ? L'1' : L'0';
+            bits[8] = 0;
+        }
+        if (!Registro16(ruta, g.d.p16tam[i], bits)) return FALSE;
+    }
+    return TRUE;
+}
+
 /* ================= Preparar y comprobar ================= */
 
 static void NombreEquipo(WCHAR *out, size_t cap)
@@ -578,6 +635,7 @@ BOOL Puzzle_Preparar(int id)
         case 12: ok = Gen12(); break;
         case 14: ok = Gen14(); break;
         case 15: ok = Gen15(); break;
+        case 16: ok = Gen16(); break;
         default: break;
         }
     }

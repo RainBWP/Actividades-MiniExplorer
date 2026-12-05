@@ -80,6 +80,40 @@
 #define T_VOLVER_LISTA    L"volver a la lista"
 #define T_DEV_CLAVE_FMT   L"dev \x00B7 clave: %ls"
 
+/* ---------- Resultados ---------- */
+#define T_TIEMPO_TOTAL    L"tiempo total"
+#define T_COL_PUZZLE      L"puzzle"
+#define T_COL_TIEMPO      L"tiempo"
+#define T_COL_PISTAS      L"pistas"
+#define T_COL_FALLOS      L"fallos"
+#define T_SALTADO_SUF     L" (saltado)"
+#define T_BONUS_H         L"bonus"
+#define T_BONUS_CELDA     L"b%d \x00B7 %ls"
+#define T_PENDIENTE       L"pendiente"
+#define T_RES_GUARDADO    L"guardé tu resultado en *%ls*"
+#define T_RES_NO_GUARDADO L"no pude guardar el resultado en el escritorio ni en descargas. avísale a tu maestro."
+#define T_BTN_BONUS       L"bonus"
+#define T_TERMINAR        L"terminar y limpiar"
+#define T_CONFIRMA_TERMINAR L"se borrarán todos los archivos del caso. tu resultado se queda en el escritorio. ¿terminar?"
+#define T_LIMPIO_OK       L"listo: borré todo lo del caso."
+#define T_LIMPIO_RESTO1   L"quedó 1 elemento: hay archivos que no son de la app."
+#define T_LIMPIO_RESTO    L"quedaron %d elementos: hay archivos que no son de la app."
+#define T_SALIR           L"salir"
+
+/* Archivo resultado_<nombre>.txt (contenido de archivo: mayúsculas normales) */
+#define RES_NOMBRE        L"Nombre: %ls\n"
+#define RES_INICIO        L"Inicio: %02u/%02u/%04u %02u:%02u\n"
+#define RES_FIN           L"Fin: %02u/%02u/%04u %02u:%02u\n"
+#define RES_SIN_FIN       L"Fin: (sin terminar)\n"
+#define RES_TOTAL         L"Tiempo total: %ls\n\n"
+#define RES_CABECERA      L" #   Puzzle                    Tiempo   Pistas  Fallos  Estado\n"
+#define RES_FILA          L" %-3ls %-25.25ls %-8ls %-7ls %-7ls %ls\n"
+#define RES_BONUS         L"\nBonus resueltos: %d de %d\n"
+#define RES_RESUELTO      L"resuelto"
+#define RES_SALTADO       L"saltado"
+#define RES_PENDIENTE     L"pendiente"
+#define RES_VACIO         L"--"
+
 /* ---------- Tabla de puzzles (solo puzzles.c define CONTENIDO_TABLAS) ---------- */
 #ifdef CONTENIDO_TABLAS
 
@@ -350,6 +384,13 @@ static const WCHAR *k_p11nombre[5] = {
 #define DIARIO_TEXTO  L"Querido diario:\n\nHoy fue un día especial. En la escuela celebramos el día de pi y " \
                       L"llevamos pasteles redondos. Mi amiga Sofía ganó el concurso de memoria: recitó 40 " \
                       L"decimales sin equivocarse.\n\nEn la tarde llovió y nos quedamos jugando dominó.\n"
+
+/* Puzzle 16 */
+#define P16_LINEA1    L"Busca en la carpeta oculta Boveda"
+#define P16_LINEA2    L"el archivo más pesado"
+#define P16_CODIGO    L"Código: %ls\n"
+#define P16_RELLENO   "Registro de acceso a la boveda sin novedad. "
+#define P16_BITS      L"01100100"
 
 /* Puzzle 14 cuando la Papelera no está disponible */
 static const WCHAR k_instr14b[] =

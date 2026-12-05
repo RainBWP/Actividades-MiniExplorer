@@ -335,6 +335,8 @@ void Ui_CrearControles(HWND hwnd)
     ui.hBtnPista1    = CrearBoton(hwnd, IDC_PISTA1, L"", FALSE);
     ui.hBtnPista2    = CrearBoton(hwnd, IDC_PISTA2, L"", FALSE);
     ui.hBtnSiguiente = CrearBoton(hwnd, IDC_SIGUIENTE, T_SIGUIENTE, TRUE);   /* va sobre el bloque invertido */
+    ui.hBtnTerminar  = CrearBoton(hwnd, IDC_TERMINAR, T_TERMINAR, FALSE);
+    ui.hBtnSalir     = CrearBoton(hwnd, IDC_SALIR, T_SALIR, FALSE);
 }
 
 /* ================= Distribución ================= */
@@ -428,18 +430,23 @@ void Ui_Distribuir(void)
     ColocarBoton(ui.hBtnNuevo, inicio && g.hayPartida, R(280, 340, 240, 52));
 
     BOOL conClave = Puzzle_TieneClave(g.actual);          /* el 11 se revisa con un botón */
-    rcMarcoClave = R(36, 304, 560, 52);
+    int dy = g.actual == PUZ_META ? 26 : 0;               /* la meta baja todo para sus 16 letras */
+    rcMarcoClave = R(36, 304 + dy, 560, 52);
     ColocarEdit(ui.hEditClave, jugando && conClave, rcMarcoClave);
-    ColocarBoton(ui.hBtnComprobar, jugando && conClave, R(612, 304, 252, 52));
-    ColocarBoton(ui.hBtnRevisar, jugando && !conClave, R(36, 304, 252, 52));
-    ColocarBoton(ui.hBtnAbrir, jugando, R(36, 420, 300, 52));
-    ColocarBoton(ui.hBtnPista1, jugando, R(352, 420, 248, 52));
-    ColocarBoton(ui.hBtnPista2, jugando, R(616, 420, 248, 52));
+    ColocarBoton(ui.hBtnComprobar, jugando && conClave, R(612, 304 + dy, 252, 52));
+    ColocarBoton(ui.hBtnRevisar, jugando && !conClave, R(36, 304 + dy, 252, 52));
+    ColocarBoton(ui.hBtnAbrir, jugando && g.actual != PUZ_META, R(36, 420 + dy, 300, 52));
+    ColocarBoton(ui.hBtnPista1, jugando, R(352, 420 + dy, 248, 52));
+    ColocarBoton(ui.hBtnPista2, jugando, R(616, 420 + dy, 248, 52));
     if (puzzle) Ui_ActualizarPistas();
 
     const WCHAR *sig = g.actual >= PUZ_B1 ? T_VOLVER_LISTA : g.actual == NUM_PUZZLES ? T_IR_META : T_SIGUIENTE;
     TextoBoton(ui.hBtnSiguiente, sig);
     ColocarBoton(ui.hBtnSiguiente, puzzle && g.resuelto, R(604, 508, 236, 52));
+
+    BOOL res = g.pantalla == PANT_RESULTADOS, limpio = g.limpiezaPendientes >= 0;
+    ColocarBoton(ui.hBtnTerminar, res && !limpio, R(604, 560, 260, 52));
+    ColocarBoton(ui.hBtnSalir, res && limpio, R(604, 560, 260, 52));
 }
 
 /* ================= Primitivas de dibujo (todo recto) ================= */
@@ -806,23 +813,34 @@ static void PintarPuzzle(HDC dc)
     Puzzle_Kicker(g.actual, kicker, N(kicker));
     PintarHeader(dc, kicker, Puzzle_Titulo(g.actual));
     PintarProgreso(dc);
-    TextoRicoAjustado(dc, g.instr, R(36, 176, 828, 92), ui.fInstr, ui.fInstrB, ui.fInstr22, ui.fInstr22B,
+    BOOL meta = g.actual == PUZ_META;
+    int dy = meta ? 26 : 0;
+    TextoRicoAjustado(dc, g.instr, R(36, 176, 828, meta ? 60 : 92), ui.fInstr, ui.fInstrB, ui.fInstr22, ui.fInstr22B,
                       ui.fTexto, ui.fTextoB, FALSE, ui.t.texto, ui.t.fondo);
-    StringCchPrintfW(t, N(t), T_CASO_FMT, g.casoMostrar);
-    TextoRico(dc, t, R(36, 272, 828, 24), ui.fChico, ui.fChicoB, ui.t.texto, ui.t.texto, ui.t.fondo, TRUE);
+    if (meta) {                                 /* las 16 letras revueltas en fichas invertidas */
+        for (int i = 0; i < 16 && g.d.meta[i]; i++) {
+            WCHAR l[2] = { g.d.meta[i], 0 };
+            RECT r = R(36 + i * 52, 244, 46, 64);
+            Caja(dc, r, ui.t.texto, ui.t.texto, 0);
+            Texto(dc, l, r, ui.fLetraMeta, ui.t.fondo, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+        }
+    } else {
+        StringCchPrintfW(t, N(t), T_CASO_FMT, g.casoMostrar);
+        TextoRico(dc, t, R(36, 272, 828, 24), ui.fChico, ui.fChicoB, ui.t.texto, ui.t.texto, ui.t.fondo, TRUE);
+    }
 
     if (g.resuelto) {
         PintarAcierto(dc);
     } else {
         PintarMarcoEdit(dc, ui.hEditClave, rcMarcoClave);
         if (g.tipoMsg == MSG_CASI) {
-            RECT r = R(36, 366, 828, 44);
+            RECT r = R(36, 366 + dy, 828, 44);
             Caja(dc, r, ui.t.fondo, ui.t.acento, S(5));
             InflateRect(&r, -S(16), -S(5));
             TextoRicoAjustado(dc, g.mensaje, r, ui.fTextoB, ui.fTextoB, ui.fChicoB, ui.fChicoB, NULL, NULL, TRUE,
                               ui.t.texto, ui.t.fondo);
         } else if (g.tipoMsg == MSG_INFO) {
-            TextoRicoAjustado(dc, g.mensaje, R(36, 366, 828, 44), ui.fTexto, ui.fTextoB, ui.fChico, ui.fChicoB,
+            TextoRicoAjustado(dc, g.mensaje, R(36, 366 + dy, 828, 44), ui.fTexto, ui.fTextoB, ui.fChico, ui.fChicoB,
                               NULL, NULL, TRUE, ui.t.texto, ui.t.fondo);
         }
         int abiertas = g.reg[g.actual].pistas & 3;
@@ -834,7 +852,7 @@ static void PintarPuzzle(HDC dc)
                 if (caja[0]) StringCchCatW(caja, N(caja), L"\n");
                 StringCchCatW(caja, N(caja), p);
             }
-            RECT r = R(36, 484, 828, 88);
+            RECT r = R(36, 484 + dy, 828, 88);
             Caja(dc, r, ui.t.fondo, ui.t.acento, S(5));
             InflateRect(&r, -S(16), -S(10));
             TextoRicoAjustado(dc, caja, r, ui.fTexto, ui.fTextoB, ui.fChico, ui.fChicoB, NULL, NULL, TRUE,
@@ -842,6 +860,77 @@ static void PintarPuzzle(HDC dc)
         }
     }
     if (g.actual <= NUM_PUZZLES) PintarLibreta(dc);
+}
+
+/* Resultados: tiempo total, tabla de los 17 retos, bonus y dónde quedó el resultado */
+static void PintarResultados(HDC dc)
+{
+    PintarHeader(dc, T_PARTIDA_RES, g.nombre);
+    DWORD total = 0;
+    for (int i = 1; i <= PUZ_META; i++) total += g.reg[i].seg;
+    WCHAR t[RUTA + 96];
+    FormatoTiempo(total, t, N(t));
+    Caja(dc, R(36, 140, 200, 150), ui.t.texto, ui.t.texto, 0);
+    Texto(dc, t, R(36, 140, 200, 150), ui.fNotaHeader, ui.t.fondo, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+    Texto(dc, T_TIEMPO_TOTAL, R(36, 296, 200, 32), ui.fH3, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+
+    /* Tabla en dos columnas: 1-9 y 10-17 */
+    static const int col[6] = { 0, 24, 154, 208, 256, 302 };   /* #, puzzle, tiempo, pistas, fallos */
+    for (int c = 0; c < 2; c++) {
+        int x0 = 252 + c * 310, y = 140;
+        const WCHAR *cab[5] = { L"#", T_COL_PUZZLE, T_COL_TIEMPO, T_COL_PISTAS, T_COL_FALLOS };
+        for (int k = 0; k < 5; k++)
+            Texto(dc, cab[k], R(x0 + col[k], y, col[k + 1] - col[k], 22), ui.fChicoB, ui.t.texto,
+                  DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
+        RECT linea = R(x0, y + 23, 302, 2);
+        Rect(dc, linea, ui.t.texto);
+        int desde = c ? 10 : 1, hasta = c ? PUZ_META : 9;
+        for (int i = desde; i <= hasta; i++) {
+            y += 24;
+            WCHAR v[5][64];
+            const Registro *r = &g.reg[i];
+            StringCchPrintfW(v[0], 64, L"%d", i);
+            StringCchPrintfW(v[1], 64, L"%ls%ls", Puzzle_Titulo(i), r->estado == EST_SALTADO ? T_SALTADO_SUF : L"");
+            FormatoTiempo(r->seg, v[2], 64);
+            StringCchPrintfW(v[3], 64, L"%d", ((r->pistas & 1) ? 1 : 0) + ((r->pistas & 2) ? 1 : 0));
+            StringCchPrintfW(v[4], 64, L"%d", r->fallos);
+            for (int k = 0; k < 5; k++)
+                Texto(dc, v[k], R(x0 + col[k], y + 2, col[k + 1] - col[k] - 4, 22), ui.fChico,
+                      ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
+        }
+    }
+
+    /* Bonus: 4 celdas (hecho = relleno, pendiente = borde gris) */
+    Texto(dc, T_BONUS_H, R(36, 392, 300, 32), ui.fH3, ui.t.texto, DT_SINGLELINE | DT_VCENTER | DT_LEFT);
+    for (int i = 0; i < NUM_BONUS; i++) {
+        const Registro *r = &g.reg[PUZ_B1 + i];
+        RECT c = R(36 + i * 209, 428, 200, 56);
+        WCHAR tiempo[16], celda[48];
+        BOOL hecho = r->estado != EST_PENDIENTE;
+        if (hecho) FormatoTiempo(r->seg, tiempo, N(tiempo));
+        StringCchPrintfW(celda, N(celda), T_BONUS_CELDA, i + 1, hecho ? tiempo : T_PENDIENTE);
+        if (hecho) {
+            Caja(dc, c, ui.t.texto, ui.t.texto, 0);
+            Texto(dc, celda, c, ui.fTextoB, ui.t.fondo, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+        } else {
+            Caja(dc, c, ui.t.fondo, ui.t.deshab, S(3));
+            Texto(dc, celda, c, ui.fTexto, ui.t.deshab, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+        }
+    }
+
+    /* Dónde quedó el resultado y, después de limpiar, cómo quedó */
+    if (g.rutaResultado[0]) StringCchPrintfW(t, N(t), T_RES_GUARDADO, g.rutaResultado);
+    else Cad_Copiar(t, N(t), T_RES_NO_GUARDADO);
+    TextoRico(dc, t, R(36, 500, 828, 26), ui.fTexto, ui.fTextoB, ui.t.texto, ui.t.texto, ui.t.fondo, TRUE);
+    if (g.limpiezaPendientes >= 0) {
+        if (g.limpiezaPendientes == 0) Cad_Copiar(t, N(t), T_LIMPIO_OK);
+        else if (g.limpiezaPendientes == 1) Cad_Copiar(t, N(t), T_LIMPIO_RESTO1);
+        else StringCchPrintfW(t, N(t), T_LIMPIO_RESTO, g.limpiezaPendientes);
+        RECT r = R(36, 560, 552, 52);
+        Caja(dc, r, ui.t.texto, ui.t.texto, 0);
+        InflateRect(&r, -S(16), 0);
+        Texto(dc, t, r, ui.fTextoB, ui.t.fondo, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
+    }
 }
 
 void Ui_Pintar(HWND hwnd, HDC hdc)
@@ -854,7 +943,8 @@ void Ui_Pintar(HWND hwnd, HDC hdc)
     Rect(dc, cli, ui.t.fondo);
     if (g.pantalla == PANT_INICIO) PintarInicio(dc);
     else if (g.pantalla == PANT_PUZZLE) PintarPuzzle(dc);
-    else PintarHeader(dc, T_PARTIDA_RES, g.nombre);          /* resultados y bonus: etapas 6 y 7 */
+    else if (g.pantalla == PANT_RESULTADOS) PintarResultados(dc);
+    else PintarHeader(dc, T_PARTIDA_BONUS, g.nombre);        /* lista de bonus: etapa 7 */
     BitBlt(hdc, 0, 0, cli.right, cli.bottom, dc, 0, 0, SRCCOPY);
     SelectObject(dc, vb);
     DeleteObject(bmp);

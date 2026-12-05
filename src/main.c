@@ -66,6 +66,7 @@ static HWND FocoPorDefecto(void)
     if (g.pantalla == PANT_INICIO) return ui.hEditNombre;
     if (g.pantalla == PANT_PUZZLE)
         return g.resuelto ? ui.hBtnSiguiente : Puzzle_TieneClave(g.actual) ? ui.hEditClave : ui.hBtnRevisar;
+    if (g.pantalla == PANT_RESULTADOS) return g.limpiezaPendientes >= 0 ? ui.hBtnSalir : ui.hBtnTerminar;
     return g.hwnd;
 }
 
@@ -160,9 +161,23 @@ static void Ir_Resultados(void)
 {
     g.pantalla = PANT_RESULTADOS;
     g.resuelto = FALSE;
+    Resultado_Guardar(&g, g.rutaResultado, N(g.rutaResultado));
     Guardar();
     Refrescar();
-    SetFocus(g.hwnd);
+    SetFocus(FocoPorDefecto());
+}
+
+/* "terminar y limpiar": guarda el resultado y borra solo lo que creó la app */
+static void Terminar_Limpiar(void)
+{
+    if (g.pantalla != PANT_RESULTADOS || g.limpiezaPendientes >= 0) return;
+    if (Pregunta(T_CONFIRMA_TERMINAR) != IDYES) return;
+    Resultado_Guardar(&g, g.rutaResultado, N(g.rutaResultado));
+    g.limpiezaPendientes = Limpieza_Ejecutar();
+    g.limpio = TRUE;
+    Guardar();
+    Refrescar();
+    SetFocus(ui.hBtnSalir);
 }
 
 static void Reto_Acierto(Estado estado)
@@ -289,9 +304,14 @@ static void Partida_Continuar(void)
     g.hInst = hInst;
     g.hwnd = hwnd;
     g.limpiezaPendientes = -1;
-    if (!Caso_Asegurar(&g)) { Aviso(T_SIN_CARPETA); g.pantalla = PANT_INICIO; Refrescar(); return; }
-    if (g.pantalla == PANT_PUZZLE) Reto_Entrar(g.actual);
-    else { Guardar(); Refrescar(); SetFocus(g.hwnd); }
+    if (g.pantalla == PANT_PUZZLE) {
+        if (!Caso_Asegurar(&g)) { Aviso(T_SIN_CARPETA); g.pantalla = PANT_INICIO; Refrescar(); return; }
+        Reto_Entrar(g.actual);
+    } else if (g.pantalla == PANT_RESULTADOS) {
+        Ir_Resultados();
+    } else {
+        Guardar(); Refrescar(); SetFocus(FocoPorDefecto());
+    }
 }
 
 static void AvisoNombre(void)
@@ -463,6 +483,8 @@ static LRESULT CALLBACK VentanaProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         case IDC_PISTA1:    Reto_Pista(1); return 0;
         case IDC_PISTA2:    Reto_Pista(2); return 0;
         case IDC_SIGUIENTE: Reto_Siguiente(); return 0;
+        case IDC_TERMINAR:  Terminar_Limpiar(); return 0;
+        case IDC_SALIR:     PostMessageW(hwnd, WM_CLOSE, 0, 0); return 0;
         }
         break;
     }
