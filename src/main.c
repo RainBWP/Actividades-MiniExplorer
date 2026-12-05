@@ -81,6 +81,7 @@ static void Reto_Entrar(int id)
     g.mensaje[0] = 0;
     SetWindowTextW(ui.hEditClave, L"");
     g.preparado = Puzzle_Preparar(id);
+    if (!g.preparado) { g.tipoMsg = MSG_INFO; Cad_Copiar(g.mensaje, N(g.mensaje), T_SIN_ARCHIVOS); }
     Guardar();
     Refrescar();
     SetFocus(FocoPorDefecto());

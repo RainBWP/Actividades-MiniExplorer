@@ -32,29 +32,6 @@ void Progreso_Rutas(const WCHAR *archivo)
 
 /* ================= Progreso (key=value, UTF-8 con BOM, crc al final) ================= */
 
-/* Búfer de texto que crece solo */
-typedef struct { WCHAR *s; size_t n, cap; } Texto;
-
-static void T_Agregar(Texto *t, const WCHAR *fmt, ...)
-{
-    WCHAR linea[2048];
-    va_list ap;
-    va_start(ap, fmt);
-    StringCchVPrintfW(linea, N(linea), fmt, ap);
-    va_end(ap);
-    size_t len = wcslen(linea);
-    if (t->n + len + 1 > t->cap) {
-        size_t cap = (t->cap ? t->cap * 2 : 8192) + len;
-        WCHAR *s = t->s ? HeapReAlloc(GetProcessHeap(), 0, t->s, cap * sizeof(WCHAR))
-                        : HeapAlloc(GetProcessHeap(), 0, cap * sizeof(WCHAR));
-        if (!s) return;
-        t->s = s;
-        t->cap = cap;
-    }
-    memcpy(t->s + t->n, linea, (len + 1) * sizeof(WCHAR));
-    t->n += len;
-}
-
 static DWORD CrcConSal(const BYTE *datos, size_t n)
 {
     BYTE *sal = NULL;
@@ -75,7 +52,7 @@ static void FechaTexto(const SYSTEMTIME *f, BOOL hay, WCHAR *out, size_t cap)
 BOOL Progreso_Guardar(const Juego *j)
 {
     if (!g_progreso[0]) return FALSE;
-    Texto t = { NULL, 0, 0 };
+    Buf t = { NULL, 0, 0 };
     WCHAR ini[32], fin[32];
     FechaTexto(&j->inicio, TRUE, ini, N(ini));
     FechaTexto(&j->fin, j->hayFin, fin, N(fin));

@@ -24,6 +24,11 @@ BOOL  NombreParaArchivo(const WCHAR *in, WCHAR *out, size_t cap); /* FALSE si qu
 void  FormatoTiempo(DWORD seg, WCHAR *out, size_t cap);           /* "mm:ss" o "h:mm:ss" */
 void  Formatear(const WCHAR *plantilla, const WCHAR *a0, const WCHAR *a1, WCHAR *out, size_t cap); /* {0} {1} */
 
+/* Búfer de texto que crece solo (T_Liberar al terminar) */
+typedef struct { WCHAR *s; size_t n, cap; } Buf;
+void  T_Agregar(Buf *t, const WCHAR *fmt, ...);
+void  T_Liberar(Buf *t);
+
 /* ---------- Rutas ---------- */
 BOOL  Ruta_Unir(WCHAR *out, const WCHAR *carpeta, const WCHAR *nombre);
 BOOL  Ruta_Conocida(const KNOWNFOLDERID *id, WCHAR *ruta, WCHAR *mostrar); /* ruta real y nombre del Explorador */

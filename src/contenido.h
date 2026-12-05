@@ -58,6 +58,7 @@
 #define T_PISTA_ETIQ      L"*pista %d* %ls"
 #define T_LIBRETA         L"libreta"
 #define T_ESCRIBE_ALGO    L"escribe una contraseña primero."
+#define T_SIN_ARCHIVOS    L"no pude crear los archivos de este puzzle. avísale a tu maestro."
 #define T_NO_ABRE         L"no pude abrir la carpeta. búscala en el explorador: %ls"
 #define T_FALLO1          L"todavía no, sigue investigando."
 #define T_FALLO2          L"casi, revisa otra vez."
@@ -254,6 +255,58 @@ static const TextoPuzzle k_puz[NUM_RETOS + 1] = {
         L"busca *procesadores lógicos* abajo a la derecha." },
       NULL, 0, NULL },
 };
+
+/* ---------- Contenido de los archivos (texto de archivo: mayúsculas normales) ---------- */
+
+/* Puzzle 1: bitacora.txt = título + 1998 líneas armadas al azar + la contraseña al final */
+static const WCHAR *k_bitSujeto[] = {
+    L"El guardia", L"La detective", L"El cartero", L"Un vecino", L"La conserje", L"El técnico",
+    L"La cámara 4", L"El perro del vecino", L"La jefa de turno", L"Un repartidor", L"El velador", L"La asistente"
+};
+static const WCHAR *k_bitAccion[] = {
+    L"revisó", L"recorrió", L"cerró", L"abrió", L"vigiló", L"fotografió", L"barrió", L"inspeccionó",
+    L"anotó lo que vio en", L"cruzó", L"iluminó", L"limpió", L"buscó huellas en", L"midió", L"dejó una nota en"
+};
+static const WCHAR *k_bitLugar[] = {
+    L"la bodega", L"el pasillo norte", L"la azotea", L"el estacionamiento", L"la recepción", L"el archivo",
+    L"la cocina", L"el elevador", L"la sala de juntas", L"el jardín", L"la escalera de servicio", L"el cuarto de máquinas"
+};
+static const WCHAR *k_bitFinal[] = {
+    L"sin novedad", L"y todo estaba en orden", L"y encontró polvo", L"pero no vio a nadie",
+    L"y escuchó un ruido lejano", L"y apagó la luz", L"y siguió su ronda", L"y se tomó un café"
+};
+#define BIT_TITULO   L"Bitácora de vigilancia - Edificio Central\n"
+#define BIT_LINEA    L"[día %02d, %02d:%02d] %ls %ls %ls %ls.\n"
+#define BIT_CLAVE    L"Contraseña: ABISMO\n"
+
+/* Puzzle 2 */
+#define NOTA_LARGA_1 L"Esta nota parece vacía...\n"
+#define NOTA_LARGA_2 L"HORIZONTE\n"
+
+/* Puzzle 3 */
+#define PRIVADO_CLAVE L"Contraseña: SOMBRA\n"
+
+/* Puzzle 4: expediente.txt con ~150 líneas; "clave:" aparece una sola vez */
+static const WCHAR *k_expSujeto[] = {
+    L"El testigo", L"La guardia nocturna", L"El director del museo", L"Una visitante", L"El encargado de limpieza",
+    L"La experta en arte", L"El chofer", L"Un turista", L"La recepcionista", L"El jardinero"
+};
+static const WCHAR *k_expVerbo[] = {
+    L"declaró que vio", L"aseguró que escuchó", L"recordó", L"no pudo explicar", L"dibujó", L"describió",
+    L"negó haber visto", L"señaló"
+};
+static const WCHAR *k_expCosa[] = {
+    L"una sombra cerca de la vitrina", L"pasos en la sala de esculturas", L"un mapa doblado en cuatro",
+    L"una linterna encendida a medianoche", L"una puerta entreabierta", L"a un hombre con sombrero gris",
+    L"un reloj detenido a las 3:15", L"huellas de lodo en la escalera", L"una ventana sin seguro",
+    L"un sobre sin remitente"
+};
+#define EXP_TITULO   L"Expediente 0417 - El caso del museo\n"
+#define EXP_SECCION  L"\nSección %d\n"
+#define EXP_LINEA    L"%ls %ls %ls.\n"
+static const WCHAR *k_expSenuelo[] = { L"llave: CANDADO\n", L"clav: PUERTA\n", L"clave secreta: no aquí\n" };
+#define EXP_CLAVE    L"clave: BRUJULA\n"
+#define EXP_BUSCAR   L"clave:"
 
 /* Puzzle 14 cuando la Papelera no está disponible */
 static const WCHAR k_instr14b[] =

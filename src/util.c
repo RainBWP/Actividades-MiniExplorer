@@ -217,6 +217,34 @@ void Formatear(const WCHAR *plantilla, const WCHAR *a0, const WCHAR *a1, WCHAR *
     out[k] = 0;
 }
 
+/* Búfer de texto que crece solo */
+void T_Agregar(Buf *t, const WCHAR *fmt, ...)
+{
+    WCHAR linea[2048];
+    va_list ap;
+    va_start(ap, fmt);
+    StringCchVPrintfW(linea, N(linea), fmt, ap);
+    va_end(ap);
+    size_t len = wcslen(linea);
+    if (t->n + len + 1 > t->cap) {
+        size_t cap = (t->cap ? t->cap * 2 : 8192) + len;
+        WCHAR *s = t->s ? HeapReAlloc(GetProcessHeap(), 0, t->s, cap * sizeof(WCHAR))
+                        : HeapAlloc(GetProcessHeap(), 0, cap * sizeof(WCHAR));
+        if (!s) return;
+        t->s = s;
+        t->cap = cap;
+    }
+    memcpy(t->s + t->n, linea, (len + 1) * sizeof(WCHAR));
+    t->n += len;
+}
+
+void T_Liberar(Buf *t)
+{
+    if (t->s) HeapFree(GetProcessHeap(), 0, t->s);
+    t->s = NULL;
+    t->n = t->cap = 0;
+}
+
 /* ================= Rutas ================= */
 
 BOOL Ruta_Unir(WCHAR *out, const WCHAR *carpeta, const WCHAR *nombre)
