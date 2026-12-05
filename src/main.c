@@ -72,10 +72,12 @@ static HWND FocoPorDefecto(void)
 }
 
 /* ================= Proceso secreto (puzzle 13) =================
-   La app abre una copia de sí misma con la línea de comandos "<exe>" --clave FARO. Muere con la app:
+   La app abre una copia de sí misma con la línea de comandos "<exe>" --clave <palabra de la partida>.
+   Existe desde que el alumno entra a su partida y cambia si cambia la partida. Muere con la app:
    está en un Job con KILL_ON_JOB_CLOSE y además espera el handle del padre (DD_PADRE). */
 
 static HANDLE s_job, s_hijo;
+static WCHAR  s_claveHijo[16];                 /* con qué palabra se lanzó el hijo vivo */
 
 static void Proceso_Init(void)
 {
@@ -99,11 +101,16 @@ static void Proceso_Lanzar(void)
 {
     WCHAR exe[RUTA], linea[RUTA + 64], valor[32];
     HANDLE padre = NULL;
-    if (Proceso_Vivo()) return;
+    if (!g.d.clave[13][0]) return;
+    if (Proceso_Vivo()) {
+        if (!wcscmp(s_claveHijo, g.d.clave[13])) return;
+        TerminateProcess(s_hijo, 0);           /* era de otra partida */
+        WaitForSingleObject(s_hijo, 2000);
+    }
     if (s_hijo) { CloseHandle(s_hijo); s_hijo = NULL; }
     DWORD n = GetModuleFileNameW(NULL, exe, N(exe));
     if (!n || n >= N(exe)) return;
-    StringCchPrintfW(linea, N(linea), L"\"%ls\" --clave %ls", exe, CLAVE_PROCESO);
+    StringCchPrintfW(linea, N(linea), L"\"%ls\" --clave %ls", exe, g.d.clave[13]);
     if (!DuplicateHandle(GetCurrentProcess(), GetCurrentProcess(), GetCurrentProcess(), &padre, SYNCHRONIZE, TRUE, 0))
         padre = NULL;
     if (padre) {
@@ -121,6 +128,7 @@ static void Proceso_Lanzar(void)
         ResumeThread(pi.hThread);
         CloseHandle(pi.hThread);
         s_hijo = pi.hProcess;
+        Cad_Copiar(s_claveHijo, N(s_claveHijo), g.d.clave[13]);
     }
     SetEnvironmentVariableW(L"DD_PADRE", NULL);
     if (padre) CloseHandle(padre);
@@ -150,7 +158,7 @@ static void Reto_Entrar(int id)
     g.tipoMsg = MSG_NINGUNO;
     g.mensaje[0] = 0;
     SetWindowTextW(ui.hEditClave, L"");
-    if (id == 13) Proceso_Lanzar();            /* si lo cerraron desde el Administrador, vuelve */
+    Proceso_Lanzar();                          /* si no existe, o es de otra partida, se lanza */
     g.preparado = Puzzle_Preparar(id);
     if (!g.preparado) { g.tipoMsg = MSG_INFO; Cad_Copiar(g.mensaje, N(g.mensaje), T_SIN_ARCHIVOS); }
     Guardar();
@@ -797,7 +805,6 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE prev, PWSTR cmd, int mostrar)
     }
     g.pantalla = PANT_INICIO;
     Proceso_Init();
-    Proceso_Lanzar();                          /* el proceso existe desde que se abre la app */
 
     ui.icono = (HICON)LoadImageW(hInst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON,
                                  GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), 0);

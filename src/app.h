@@ -76,8 +76,12 @@ typedef struct {
 typedef struct {
     WCHAR     hex[5];                         /* sufijo de la carpeta del caso */
     WCHAR     nom[NUM_RETOS + 1][2][NOM_LEN]; /* nombres reales usados en las instrucciones */
-    WCHAR     meta[17];                       /* 16 letras revueltas */
-    WCHAR     p8suf[8][4];                    /* sufijos hex de Recuerdos (orden M,A,R,I,P,O,S,A) */
+    WCHAR     frase[24];                      /* frase final, con espacios */
+    WCHAR     letras[NUM_PUZZLES + 1];        /* letra que da cada puzzle 1..16: la frase revuelta */
+    WCHAR     meta[NUM_PUZZLES + 1];          /* las fichas de la meta (revueltas también en partidas v1) */
+    WCHAR     clave[NUM_RETOS + 1][16];       /* contraseñas de palabra elegidas al azar */
+    int       p7anio, p9num, p15anio, p16num; /* respuestas numéricas de la partida */
+    WCHAR     p8suf[8][4];                    /* sufijos hex de Recuerdos (en el orden de la palabra) */
     ULONGLONG p8ft[8];                        /* FILETIME UTC de cada uno */
     int       p11num[5];                      /* número (1..5) que muestra la foto de nombre feo k */
     WCHAR     p11md5[5][33];                  /* md5 de la foto con número n (índice n-1) */

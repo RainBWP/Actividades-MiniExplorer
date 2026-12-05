@@ -57,7 +57,7 @@ BOOL Progreso_Guardar(const Juego *j)
     FechaTexto(&j->inicio, TRUE, ini, N(ini));
     FechaTexto(&j->fin, j->hayFin, fin, N(fin));
     int pant = j->pantalla == PANT_RESULTADOS ? 2 : j->pantalla == PANT_BONUS ? 3 : 1;
-    T_Agregar(&t, L"version=1\r\nnombre=%ls\r\narchivo=%ls\r\ncaso=%ls\r\ncaso_mostrar=%ls\r\nhex=%ls\r\n",
+    T_Agregar(&t, L"version=2\r\nnombre=%ls\r\narchivo=%ls\r\ncaso=%ls\r\ncaso_mostrar=%ls\r\nhex=%ls\r\n",
               j->nombre, j->archivo, j->caso, j->casoMostrar, j->d.hex);
     T_Agregar(&t, L"pantalla=%d\r\nactual=%d\r\ninicio=%ls\r\nfin=%ls\r\nlimpio=%d\r\n",
               pant, j->actual, ini, fin, j->limpio ? 1 : 0);
@@ -66,7 +66,9 @@ BOOL Progreso_Guardar(const Juego *j)
                   (int)j->reg[i].estado);
     for (int i = 1; i <= NUM_RETOS; i++)
         T_Agregar(&t, L"n%02d=%ls|%ls\r\n", i, j->d.nom[i][0], j->d.nom[i][1]);
-    T_Agregar(&t, L"meta=%ls\r\np08=", j->d.meta);
+    T_Agregar(&t, L"frase=%ls\r\nletras=%ls\r\nmeta=%ls\r\nclaves=", j->d.frase, j->d.letras, j->d.meta);
+    for (int i = 1; i <= NUM_RETOS; i++) T_Agregar(&t, i > 1 ? L",%ls" : L"%ls", j->d.clave[i]);
+    T_Agregar(&t, L"\r\nnums=%d,%d,%d,%d\r\np08=", j->d.p7anio, j->d.p9num, j->d.p15anio, j->d.p16num);
     for (int i = 0; i < 8; i++) T_Agregar(&t, i ? L",%ls" : L"%ls", j->d.p8suf[i]);
     T_Agregar(&t, L"\r\np08f=");
     for (int i = 0; i < 8; i++) T_Agregar(&t, i ? L",%llu" : L"%llu", j->d.p8ft[i]);
@@ -185,7 +187,15 @@ EstadoProgreso Progreso_Cargar(Juego *j)
         else if (!wcscmp(l, L"inicio")) { BOOL hay; LeerFecha(v, &j->inicio, &hay); }
         else if (!wcscmp(l, L"fin")) LeerFecha(v, &j->fin, &j->hayFin);
         else if (!wcscmp(l, L"limpio")) j->limpio = Entero(v) != 0;
+        else if (!wcscmp(l, L"frase")) Cad_Copiar(j->d.frase, N(j->d.frase), v);
+        else if (!wcscmp(l, L"letras")) Cad_Copiar(j->d.letras, N(j->d.letras), v);
         else if (!wcscmp(l, L"meta")) Cad_Copiar(j->d.meta, N(j->d.meta), v);
+        else if (!wcscmp(l, L"claves")) for (int i = 1; i <= NUM_RETOS; i++) Parte(v, L',', i - 1, j->d.clave[i], 16);
+        else if (!wcscmp(l, L"nums")) {
+            int x[4] = { 0, 0, 0, 0 };
+            LeerEnteros(v, x, 4);
+            j->d.p7anio = x[0]; j->d.p9num = x[1]; j->d.p15anio = x[2]; j->d.p16num = x[3];
+        }
         else if (!wcscmp(l, L"p08")) for (int i = 0; i < 8; i++) Parte(v, L',', i, j->d.p8suf[i], 4);
         else if (!wcscmp(l, L"p08f")) {
             const WCHAR *p = v;
@@ -217,8 +227,11 @@ EstadoProgreso Progreso_Cargar(Juego *j)
         }
     }
     HeapFree(GetProcessHeap(), 0, texto);
-    if (version != 1 || !j->nombre[0] || !j->caso[0] || j->actual < 1 || j->actual > NUM_RETOS)
+    if ((version != 1 && version != 2) || !j->nombre[0] || !j->caso[0] || j->actual < 1 || j->actual > NUM_RETOS)
         return PRG_CORRUPTO;
+    if (version == 1) Juego_DatosV1(&j->d);      /* partida de antes de las contraseñas al azar */
+    else if (!j->d.frase[0] || wcslen(j->d.letras) != NUM_PUZZLES) return PRG_CORRUPTO;
+    if (wcslen(j->d.meta) != NUM_PUZZLES) Cad_Copiar(j->d.meta, N(j->d.meta), j->d.letras);
     j->pantalla = pant == 2 ? PANT_RESULTADOS : pant == 3 ? PANT_BONUS : PANT_PUZZLE;
     return PRG_OK;
 }

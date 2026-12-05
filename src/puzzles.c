@@ -6,7 +6,7 @@
 static BOOL Valido(int id) { return id >= 1 && id <= NUM_RETOS; }
 
 const WCHAR *Puzzle_Titulo(int id) { return Valido(id) ? k_puz[id].titulo : L""; }
-WCHAR        Puzzle_Letra(int id)  { return Valido(id) ? k_puz[id].letra : 0; }
+WCHAR        Puzzle_Letra(int id)  { return (id >= 1 && id <= NUM_PUZZLES) ? g.d.letras[id - 1] : 0; }
 const WCHAR *Puzzle_Sabias(int id) { return Valido(id) ? k_puz[id].sabias : NULL; }
 BOOL         Puzzle_TieneClave(int id) { return id != 11; }
 
@@ -32,6 +32,25 @@ void Puzzle_Kicker(int id, WCHAR *out, size_t cap)
 void Puzzle_ArmarTextos(int id)
 {
     if (!Valido(id)) { g.instr[0] = g.pistaTxt[0][0] = g.pistaTxt[1][0] = 0; return; }
+    if (id == PUZ_META) {                       /* cuántas palabras, inicial y primera palabra */
+        WCHAR primera[24], inicial[2] = { 0, 0 };
+        int palabras = 0;
+        BOOL dentro = FALSE;
+        for (const WCHAR *p = g.d.frase; *p; p++) {
+            if (*p != L' ' && !dentro) palabras++;
+            dentro = *p != L' ';
+        }
+        Cad_Copiar(primera, N(primera), g.d.frase);
+        WCHAR *esp = wcschr(primera, L' ');
+        if (esp) *esp = 0;
+        CharLowerBuffW(primera, (DWORD)wcslen(primera));
+        inicial[0] = primera[0];
+        Formatear(k_puz[id].instr, k_numPalabras[palabras < (int)N(k_numPalabras) ? palabras : 0], L"",
+                  g.instr, N(g.instr));
+        Formatear(k_puz[id].pista[0], inicial, L"", g.pistaTxt[0], N(g.pistaTxt[0]));
+        Formatear(k_puz[id].pista[1], primera, L"", g.pistaTxt[1], N(g.pistaTxt[1]));
+        return;
+    }
     const WCHAR *a0 = g.d.nom[id][0], *a1 = g.d.nom[id][1];
     BOOL alterno = (id == 14 && g.d.p14modo == 2);
     Formatear(alterno ? k_instr14b : k_puz[id].instr, a0, a1, g.instr, N(g.instr));
@@ -47,15 +66,40 @@ void Juego_NuevosDatos(Juego *j)
     ZeroMemory(d, sizeof *d);
     StringCchPrintfW(d->hex, N(d->hex), L"%04x", Azar(0x10000));
 
-    /* Meta: las 16 letras revueltas (nunca en el orden original) */
-    static const WCHAR frase[] = L"DETECTIVEDIGITAL";
+    /* Frase final al azar; cada puzzle da una de sus letras, revueltas (nunca en su orden),
+       para que la libreta no la vaya deletreando */
+    Cad_Copiar(d->frase, N(d->frase), k_frases[Azar((UINT)N(k_frases))]);
+    WCHAR junta[NUM_PUZZLES + 1];
+    int n = 0;
+    for (const WCHAR *p = d->frase; *p && n < NUM_PUZZLES; p++) if (*p != L' ') junta[n++] = *p;
+    junta[n] = 0;
     do {
-        int orden[16];
-        for (int i = 0; i < 16; i++) orden[i] = i;
-        Barajar(orden, 16);
-        for (int i = 0; i < 16; i++) d->meta[i] = frase[orden[i]];
-        d->meta[16] = 0;
-    } while (!wcscmp(d->meta, frase));
+        int orden[NUM_PUZZLES];
+        for (int i = 0; i < n; i++) orden[i] = i;
+        Barajar(orden, n);
+        for (int i = 0; i < n; i++) d->letras[i] = junta[orden[i]];
+        d->letras[n] = 0;
+    } while (!wcscmp(d->letras, junta));
+    Cad_Copiar(d->meta, N(d->meta), d->letras);
+
+    /* Contraseñas de palabra: todas distintas; la del 8 tiene 8 letras; la de B2 se parte en dos */
+    Cad_Copiar(d->clave[8], N(d->clave[8]), k_palabras8[Azar((UINT)N(k_palabras8))]);
+    static const int conPalabra[] = { 1, 2, 3, 4, 6, 10, 12, 13, 14, PUZ_B1, PUZ_B1 + 1 };
+    int orden[N(k_palabras)];
+    for (int i = 0; i < (int)N(k_palabras); i++) orden[i] = i;
+    Barajar(orden, (int)N(k_palabras));
+    for (int i = 0, k = 0; i < (int)N(conPalabra) && k < (int)N(k_palabras); i++) {
+        const WCHAR *w;
+        do { w = k_palabras[orden[k++]]; }
+        while (conPalabra[i] == PUZ_B1 + 1 && wcslen(w) < 6 && k < (int)N(k_palabras));
+        Cad_Copiar(d->clave[conPalabra[i]], N(d->clave[0]), w);
+    }
+
+    /* Respuestas numéricas: año de la carta, binario del 9, año del diario y binario del 16 */
+    d->p7anio = AzarRango(1985, 2005);
+    d->p9num = AzarRango(33, 254);
+    d->p15anio = AzarRango(2012, 2024);
+    do { d->p16num = AzarRango(33, 254); } while (d->p16num == d->p9num);
 
     /* Puzzle 8: sufijos hex distintos y fechas que suben de 1 a 3 días, a una hora entre 8 y 20 */
     for (int i = 0; i < 8; i++) {
@@ -97,6 +141,21 @@ void Juego_NuevosDatos(Juego *j)
 
     /* Bonus 3: tamaños exactos */
     for (int i = 0; i < 3; i++) d->b3tam[i] = AzarRango(1000, 5000);
+}
+
+/* Partidas guardadas con la versión 1: frase, letras y contraseñas fijas de entonces */
+void Juego_DatosV1(Datos *d)
+{
+    Cad_Copiar(d->frase, N(d->frase), k_puz[PUZ_META].claveV1);
+    for (int i = 1; i <= NUM_PUZZLES; i++) d->letras[i - 1] = k_puz[i].letraV1;
+    d->letras[NUM_PUZZLES] = 0;
+    static const int conPalabra[] = { 1, 2, 3, 4, 6, 8, 10, 12, 13, 14, PUZ_B1, PUZ_B1 + 1 };
+    for (int i = 0; i < (int)N(conPalabra); i++)
+        Cad_Copiar(d->clave[conPalabra[i]], N(d->clave[0]), k_puz[conPalabra[i]].claveV1);
+    d->p7anio = 1998;
+    d->p9num = 90;
+    d->p15anio = 2019;
+    d->p16num = 100;
 }
 
 /* ================= Crear archivos y carpetas (solo CREATE_NEW, todo al manifiesto) ================= */
@@ -207,7 +266,7 @@ static BOOL Gen01(void)
         T_Agregar(&t, BIT_LINEA, min / 1440 + 1, (min / 60) % 24, min % 60, AL_AZAR(k_bitSujeto),
                   AL_AZAR(k_bitAccion), AL_AZAR(k_bitLugar), AL_AZAR(k_bitFinal));
     }
-    T_Agregar(&t, BIT_CLAVE);
+    T_Agregar(&t, BIT_CLAVE, g.d.clave[1]);
     BOOL ok = t.s && CrearTexto(1, 0, g.caso, L"bitacora.txt", t.s, 0);
     T_Liberar(&t);
     return ok;
@@ -219,7 +278,8 @@ static BOOL Gen02(void)
     for (int i = 0; i < 400; i++) espacios[i] = L' ';
     espacios[400] = 0;
     Buf t = { NULL, 0, 0 };
-    T_Agregar(&t, L"%ls%ls%ls", NOTA_LARGA_1, espacios, NOTA_LARGA_2);
+    T_Agregar(&t, L"%ls%ls", NOTA_LARGA_1, espacios);
+    T_Agregar(&t, NOTA_LARGA_2, g.d.clave[2]);
     BOOL ok = t.s && CrearTexto(2, 0, g.caso, L"nota_larga.txt", t.s, 0);
     T_Liberar(&t);
     return ok;
@@ -227,9 +287,10 @@ static BOOL Gen02(void)
 
 static BOOL Gen03(void)
 {
-    WCHAR priv[RUTA];
+    WCHAR priv[RUTA], texto[64];
     if (!CrearCarpeta(3, 0, g.caso, L"Privado", FILE_ATTRIBUTE_HIDDEN, priv)) return FALSE;
-    return CrearTexto(3, 1, priv, L"clave.txt", PRIVADO_CLAVE, 0);
+    StringCchPrintfW(texto, N(texto), PRIVADO_CLAVE, g.d.clave[3]);
+    return CrearTexto(3, 1, priv, L"clave.txt", texto, 0);
 }
 
 /* Cuántas veces aparece 'aguja' (sin distinguir mayúsculas) */
@@ -262,7 +323,8 @@ static BOOL Gen04(void)
             BOOL especial = FALSE;
             for (int i = 0; i < 4; i++) {
                 if (lin[i] != l) continue;
-                T_Agregar(&t, L"%ls", i < 3 ? k_expSenuelo[i] : EXP_CLAVE);
+                if (i < 3) T_Agregar(&t, L"%ls", k_expSenuelo[i]);
+                else T_Agregar(&t, EXP_CLAVE, g.d.clave[4]);
                 especial = TRUE;
             }
             if (!especial)
@@ -278,15 +340,15 @@ static BOOL Gen04(void)
 
 /* ================= Acto 2 ================= */
 
-/* Imagen con una palabra grande, negra sobre blanco */
-static BOOL CrearImagenTexto(int id, int k, const WCHAR *carpeta, const WCHAR *base, int w, int h,
-                             const WCHAR *texto, int px)
+/* Imagen con una palabra grande. Las ocultas (12 y B2) van sin suavizado: exactamente 2 colores */
+static BOOL CrearImagenColores(int id, int k, const WCHAR *carpeta, const WCHAR *base, int w, int h,
+                               const WCHAR *texto, int px, COLORREF fondo, COLORREF tinta, BOOL oculta)
 {
     Lienzo l;
     BYTE *b = NULL;
-    if (!Lienzo_Crear(&l, w, h, EVID_BLANCO)) return FALSE;
+    if (!Lienzo_Crear(&l, w, h, fondo)) return FALSE;
     RECT r = { 20, 0, w - 20, h };
-    Lienzo_Texto(&l, texto, r, px, EVID_NEGRO, FALSE, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+    Lienzo_Texto(&l, texto, r, px, tinta, oculta, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
     int n = Lienzo_Bytes(&l, &b);
     Lienzo_Liberar(&l);
     if (n < 0) return FALSE;
@@ -295,9 +357,23 @@ static BOOL CrearImagenTexto(int id, int k, const WCHAR *carpeta, const WCHAR *b
     return ok;
 }
 
+/* Negra sobre blanco, normal */
+static BOOL CrearImagenTexto(int id, int k, const WCHAR *carpeta, const WCHAR *base, int w, int h,
+                             const WCHAR *texto, int px)
+{
+    return CrearImagenColores(id, k, carpeta, base, w, h, texto, px, EVID_BLANCO, EVID_NEGRO, FALSE);
+}
+
 static BOOL Gen06(void)
 {
-    return CrearImagenTexto(6, 0, g.caso, L"evidencia.dat", 600, 200, P6_TEXTO, 120);
+    return CrearImagenTexto(6, 0, g.caso, L"evidencia.dat", 600, 200, g.d.clave[6], 120);
+}
+
+/* Número de 8 bits como texto "01011010" */
+static void Bits8(int v, WCHAR out[9])
+{
+    for (int k = 0; k < 8; k++) out[k] = (v & (0x80 >> k)) ? L'1' : L'0';
+    out[8] = 0;
 }
 
 static BOOL Gen07(void)
@@ -306,17 +382,18 @@ static BOOL Gen07(void)
     if (!CrearTexto(7, 0, g.caso, L"carta_antigua.txt", CARTA_TEXTO, 0)) return FALSE;
     if (!s_creado) return TRUE;                 /* ya existía: no se le cambia la fecha */
     WCHAR ruta[RUTA];
-    SYSTEMTIME f = { 1998, 8, 0, 12, 10, 30, 0, 0 };
+    SYSTEMTIME f = { (WORD)g.d.p7anio, 8, 0, 12, 10, 30, 0, 0 };
     return Ruta_Unir(ruta, g.caso, g.d.nom[7][0]) && PonerFechaLocal(ruta, &f);
 }
 
 static BOOL Gen08(void)
 {
     WCHAR dir[RUTA];
+    if (wcslen(g.d.clave[8]) != 8) return FALSE;
     if (!CrearCarpeta(8, 0, g.caso, L"Recuerdos", 0, dir)) return FALSE;
     for (int i = 0; i < 8; i++) {
         WCHAR nombre[16], ruta[RUTA];
-        StringCchPrintfW(nombre, N(nombre), L"%lc-%ls.txt", k_p8letras[i], g.d.p8suf[i]);
+        StringCchPrintfW(nombre, N(nombre), L"%lc-%ls.txt", g.d.clave[8][i], g.d.p8suf[i]);
         if (!Ruta_Unir(ruta, dir, nombre)) return FALSE;
         if (Presente(ruta) || GetFileAttributesW(ruta) != INVALID_FILE_ATTRIBUTES) continue;
         BYTE *u = NULL;
@@ -329,8 +406,28 @@ static BOOL Gen08(void)
     return TRUE;
 }
 
-static BOOL Gen09(void) { return CrearTexto(9, 0, g.caso, L"codigo.txt", CODIGO_TEXTO, 0); }
-static BOOL Gen10(void) { return CrearTexto(10, 0, g.caso, L"mensaje.txt", RUIDO_TEXTO, 0); }
+static BOOL Gen09(void)
+{
+    WCHAR bits[9], texto[96];
+    Bits8(g.d.p9num, bits);
+    StringCchPrintfW(texto, N(texto), CODIGO_TEXTO, bits);
+    return CrearTexto(9, 0, g.caso, L"codigo.txt", texto, 0);
+}
+
+/* La contraseña con una X antes, entre y después de cada letra: XMXUXRX... */
+static BOOL Gen10(void)
+{
+    WCHAR ruido[40], texto[96];
+    int n = 0;
+    ruido[n++] = RUIDO_LETRA;
+    for (const WCHAR *p = g.d.clave[10]; *p && n < (int)N(ruido) - 2; p++) {
+        ruido[n++] = *p;
+        ruido[n++] = RUIDO_LETRA;
+    }
+    ruido[n] = 0;
+    StringCchPrintfW(texto, N(texto), RUIDO_TEXTO, ruido);
+    return CrearTexto(10, 0, g.caso, L"mensaje.txt", texto, 0);
+}
 
 /* Foto del puzzle 11: el número grande a la izquierda y un dibujo a la derecha */
 static int Foto11(int num, BYTE **out)
@@ -477,25 +574,22 @@ void Puzzle_Mapeo11(WCHAR *out, size_t cap)
 /* Letras casi blancas sobre blanco y sin suavizado: la imagen tiene exactamente 2 colores */
 static BOOL Gen12(void)
 {
-    Lienzo l;
-    BYTE *b = NULL;
-    if (!Lienzo_Crear(&l, 800, 300, EVID_BLANCO)) return FALSE;
-    RECT r = { 40, 0, 760, 300 };
-    Lienzo_Texto(&l, P12_TEXTO, r, 150, EVID_FANTASMA, TRUE, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
-    int n = Lienzo_Bytes(&l, &b);
-    Lienzo_Liberar(&l);
-    if (n < 0) return FALSE;
-    BOOL ok = CrearArchivo(12, 0, g.caso, L"blanco.bmp", b, (DWORD)n, 0, L'A');
-    HeapFree(GetProcessHeap(), 0, b);
-    return ok;
+    return CrearImagenColores(12, 0, g.caso, L"blanco.bmp", 800, 300, g.d.clave[12], 150,
+                              EVID_BLANCO, EVID_FANTASMA, TRUE);
+}
+
+static void TextoRescate(WCHAR *out, size_t cap)
+{
+    StringCchPrintfW(out, cap, RESCATE_TEXTO, g.d.clave[14]);
 }
 
 /* Respaldo del 14 cuando no hay Papelera: rescate.txt oculto dentro de Respaldo */
 static BOOL Gen14Respaldo(void)
 {
-    WCHAR dir[RUTA];
+    WCHAR dir[RUTA], texto[64];
+    TextoRescate(texto, N(texto));
     if (!CrearCarpeta(14, 1, g.caso, L"Respaldo", 0, dir)) return FALSE;
-    if (!CrearTexto(14, 0, dir, L"rescate.txt", RESCATE_TEXTO, FILE_ATTRIBUTE_HIDDEN)) return FALSE;
+    if (!CrearTexto(14, 0, dir, L"rescate.txt", texto, FILE_ATTRIBUTE_HIDDEN)) return FALSE;
     g.d.p14modo = 2;
     return TRUE;
 }
@@ -504,8 +598,9 @@ static BOOL Gen14(void)
 {
     if (g.d.p14modo == 1) return TRUE;          /* sigue en la Papelera (o ya lo restauraron) */
     if (g.d.p14modo == 2) return Gen14Respaldo();
-    WCHAR ruta[RUTA];
-    if (!CrearTextoTipo(14, 0, g.caso, L"rescate.txt", RESCATE_TEXTO, 0, L'P')) return FALSE;
+    WCHAR ruta[RUTA], texto[64];
+    TextoRescate(texto, N(texto));
+    if (!CrearTextoTipo(14, 0, g.caso, L"rescate.txt", texto, 0, L'P')) return FALSE;
     if (!Ruta_Unir(ruta, g.caso, g.d.nom[14][0])) return FALSE;
     if (MandarAPapelera(ruta)) { g.d.p14modo = 1; return TRUE; }
     /* Sin Papelera: el archivo de la app que haya quedado se quita y se usa el respaldo */
@@ -520,7 +615,7 @@ static BOOL Gen15(void)
     if (!CrearTexto(15, 0, g.caso, L"diario.txt", DIARIO_TEXTO, 0)) return FALSE;
     if (!s_creado) return TRUE;
     WCHAR ruta[RUTA];
-    SYSTEMTIME f = { 2019, 3, 0, 14, 18, 45, 0, 0 };
+    SYSTEMTIME f = { (WORD)g.d.p15anio, 3, 0, 14, 18, 45, 0, 0 };   /* 14 de marzo: día de pi */
     return Ruta_Unir(ruta, g.caso, g.d.nom[15][0]) && PonerFechaLocal(ruta, &f);
 }
 
@@ -574,12 +669,11 @@ static BOOL Gen16(void)
         StringCchPrintfW(nombre, N(nombre), L"registro_%02d.txt", i + 1);
         if (!Ruta_Unir(ruta, dir, nombre)) return FALSE;
         if (Presente(ruta) || GetFileAttributesW(ruta) != INVALID_FILE_ATTRIBUTES) continue;
-        if (i == g.d.p16mayor) Cad_Copiar(bits, N(bits), P16_BITS);
+        if (i == g.d.p16mayor) Bits8(g.d.p16num, bits);
         else {
-            UINT v;
-            do { v = Azar(256); } while (v == 100);
-            for (int k = 0; k < 8; k++) bits[k] = (v & (0x80u >> k)) ? L'1' : L'0';
-            bits[8] = 0;
+            int v;
+            do { v = (int)Azar(256); } while (v == g.d.p16num);
+            Bits8(v, bits);
         }
         if (!Registro16(ruta, g.d.p16tam[i], bits)) return FALSE;
     }
@@ -590,13 +684,22 @@ static BOOL Gen16(void)
 
 static BOOL GenB1(void)
 {
-    return CrearTexto(PUZ_B1, 0, g.caso, L"pagina.html", B1_HTML, 0);
+    WCHAR html[400];
+    StringCchPrintfW(html, N(html), B1_HTML, g.d.clave[PUZ_B1]);
+    return CrearTexto(PUZ_B1, 0, g.caso, L"pagina.html", html, 0);
 }
 
+/* La palabra partida a la mitad, casi negro sobre negro y sin suavizado */
 static BOOL GenB2(void)
 {
-    return CrearImagenTexto(PUZ_B1 + 1, 0, g.caso, L"mitad_A.bmp", 500, 250, B2_TEXTO_A, 150) &&
-           CrearImagenTexto(PUZ_B1 + 1, 1, g.caso, L"mitad_B.bmp", 500, 250, B2_TEXTO_B, 150);
+    WCHAR a[16], b[16];
+    const WCHAR *w = g.d.clave[PUZ_B1 + 1];
+    size_t mitad = (wcslen(w) + 1) / 2;
+    if (!mitad) return FALSE;
+    StringCchCopyNW(a, N(a), w, mitad);
+    Cad_Copiar(b, N(b), w + mitad);
+    return CrearImagenColores(PUZ_B1 + 1, 0, g.caso, L"mitad_A.bmp", 500, 250, a, 150, EVID_NEGRO, EVID_SOMBRA, TRUE) &&
+           CrearImagenColores(PUZ_B1 + 1, 1, g.caso, L"mitad_B.bmp", 500, 250, b, 150, EVID_NEGRO, EVID_SOMBRA, TRUE);
 }
 
 /* Pesos\a.txt, b.txt y c.txt con los tamaños guardados (la respuesta no cambia si los editan) */
@@ -637,14 +740,28 @@ static DWORD Procesadores(void)
     return n;
 }
 
+/* 0 = domingo ... 6 = sábado (Windows lo calcula al normalizar la fecha) */
+static int DiaSemana(int dia, int mes, int anio)
+{
+    SYSTEMTIME st = { (WORD)anio, (WORD)mes, 0, (WORD)dia, 12, 0, 0, 0 };
+    FILETIME ft;
+    if (!SystemTimeToFileTime(&st, &ft) || !FileTimeToSystemTime(&ft, &st)) return 4;
+    return st.wDayOfWeek % 7;
+}
+
 void Puzzle_ClaveMostrable(int id, WCHAR *out, size_t cap)
 {
     out[0] = 0;
     if (!Valido(id)) return;
     if (id == 5) NombreEquipo(out, cap);
+    else if (id == 7) StringCchPrintfW(out, cap, L"%d", g.d.p7anio);
+    else if (id == 9) StringCchPrintfW(out, cap, L"%d", g.d.p9num);
+    else if (id == 15) Cad_Copiar(out, cap, k_dias[DiaSemana(14, 3, g.d.p15anio)]);
+    else if (id == 16) StringCchPrintfW(out, cap, L"%d", g.d.p16num);
+    else if (id == PUZ_META) Cad_Copiar(out, cap, g.d.frase);
     else if (id == PUZ_B1 + 2) StringCchPrintfW(out, cap, L"%d", g.d.b3tam[0] + g.d.b3tam[1] + g.d.b3tam[2]);
     else if (id == PUZ_B1 + 3) StringCchPrintfW(out, cap, L"%lu", Procesadores());
-    else if (k_puz[id].clave) Cad_Copiar(out, cap, k_puz[id].clave);
+    else Cad_Copiar(out, cap, g.d.clave[id]);
 }
 
 /* Crea (solo si faltan) los archivos del puzzle y deja listos g.instr, g.pistaTxt y g.clave */

@@ -5,14 +5,16 @@
 
 /* ---------- Modo maestro y datos fijos ---------- */
 #define PIN_MAESTRO      L"CCLE2026"
-#define CLAVE_PROCESO    L"FARO"
+#define CLAVE_PROCESO    L"FARO"          /* solo partidas guardadas con la versión 1 */
 #define SAL_PROGRESO     L"RainBW-DetectiveDigital-CCLE"
 #define MARCA_RESULTADO  L"Detective Digital · resultado"
 
-/* Colores de las imágenes de evidencia (no son UI: DESIGN.md §10) */
+/* Colores de las imágenes de evidencia (no son UI: DESIGN.md §10).
+   Las ocultas difieren en 1 de su fondo: a simple vista no se ven, con la cubeta de Paint sí. */
 #define EVID_BLANCO      RGB(255, 255, 255)
 #define EVID_NEGRO       RGB(0, 0, 0)
-#define EVID_FANTASMA    RGB(250, 250, 250)
+#define EVID_FANTASMA    RGB(254, 254, 254)   /* puzzle 12, sobre blanco */
+#define EVID_SOMBRA      RGB(1, 1, 1)         /* bonus 2, sobre negro */
 
 /* ---------- Inicio ---------- */
 #define T_KICKER_INICIO   L"clase de computación · windows 10"
@@ -162,8 +164,8 @@ typedef struct {
     const WCHAR *instr;        /* con *chips*; {0} y {1} = nombres reales */
     const WCHAR *pista[2];
     const WCHAR *sabias;       /* NULL en la meta y en los bonus */
-    WCHAR        letra;        /* 0 en la meta y en los bonus */
-    const WCHAR *clave;        /* NULL si es dinámica (5, 11, B3, B4) */
+    WCHAR        letraV1;      /* letra y contraseña de las partidas guardadas con la versión 1; */
+    const WCHAR *claveV1;      /* las partidas nuevas las eligen al azar (Juego_NuevosDatos) */
 } TextoPuzzle;
 
 static const TextoPuzzle k_puz[NUM_RETOS + 1] = {
@@ -304,9 +306,9 @@ static const TextoPuzzle k_puz[NUM_RETOS + 1] = {
       L'L', L"100" },
 
     { L"meta",
-      L"con tus 16 letras se forma la frase final. son dos palabras.",
-      { L"la primera palabra es lo que has sido todo este tiempo.",
-        L"la segunda tiene que ver con las computadoras." },
+      L"con las 16 letras de tu libreta se forma la frase final. son {0} palabras.",
+      { L"la primera palabra empieza con *{0}*.",
+        L"la primera palabra es *{0}*." },
       NULL, 0, L"DETECTIVE DIGITAL" },
 
     /* ----- Bonus ----- */
@@ -317,9 +319,9 @@ static const TextoPuzzle k_puz[NUM_RETOS + 1] = {
       NULL, 0, L"ESPEJO" },
 
     { L"mitades",
-      L"la contraseña quedó partida en dos imágenes: *{0}* y *{1}*.",
-      { L"cada imagen tiene una parte.",
-        L"abre las dos y acomódalas lado a lado con *windows + flecha izquierda/derecha*." },
+      L"la contraseña quedó partida en dos imágenes que parecen vacías: *{0}* y *{1}*.",
+      { L"cada imagen tiene una mitad, escondida como en el puzzle 12.",
+        L"en *paint* rellena el fondo de cada una con un color claro usando la *cubeta*, y junta las dos mitades." },
       NULL, 0, L"GIRASOL" },
 
     { L"suma de bytes",
@@ -356,14 +358,14 @@ static const WCHAR *k_bitFinal[] = {
 };
 #define BIT_TITULO   L"Bitácora de vigilancia - Edificio Central\n"
 #define BIT_LINEA    L"[día %02d, %02d:%02d] %ls %ls %ls %ls.\n"
-#define BIT_CLAVE    L"Contraseña: ABISMO\n"
+#define BIT_CLAVE    L"Contraseña: %ls\n"
 
 /* Puzzle 2 */
 #define NOTA_LARGA_1 L"Esta nota parece vacía...\n"
-#define NOTA_LARGA_2 L"HORIZONTE\n"
+#define NOTA_LARGA_2 L"%ls\n"
 
 /* Puzzle 3 */
-#define PRIVADO_CLAVE L"Contraseña: SOMBRA\n"
+#define PRIVADO_CLAVE L"Contraseña: %ls\n"
 
 /* Puzzle 4: expediente.txt con ~150 líneas; "clave:" aparece una sola vez */
 static const WCHAR *k_expSujeto[] = {
@@ -384,23 +386,21 @@ static const WCHAR *k_expCosa[] = {
 #define EXP_SECCION  L"\nSección %d\n"
 #define EXP_LINEA    L"%ls %ls %ls.\n"
 static const WCHAR *k_expSenuelo[] = { L"llave: CANDADO\n", L"clav: PUERTA\n", L"clave secreta: no aquí\n" };
-#define EXP_CLAVE    L"clave: BRUJULA\n"
+#define EXP_CLAVE    L"clave: %ls\n"
 #define EXP_BUSCAR   L"clave:"
 
 /* Puzzle 6 */
-#define P6_TEXTO     L"TORMENTA"
 
 /* Puzzle 7 (la carta no menciona el año) */
 #define CARTA_TEXTO  L"Querida Lucía:\n\nTe escribo desde la casa de los abuelos. Aquí todavía no llega el internet, " \
                      L"así que mando esta carta en un disquete.\n\nEl verano está muy caluroso y ya terminé de " \
                      L"leer todos los cómics del tío Beto. Mañana vamos al río.\n\nTu primo,\nMateo\n"
 
-/* Puzzle 8: un recuerdo por archivo (orden de las letras M, A, R, I, P, O, S, A) */
-static const WCHAR k_p8letras[8] = { L'M', L'A', L'R', L'I', L'P', L'O', L'S', L'A' };
+/* Puzzle 8: un recuerdo por archivo (la primera letra de cada nombre sale de la contraseña) */
 static const WCHAR *k_p8texto[8] = {
     L"Hoy encontré una caja vieja en el desván.\n",
     L"Adentro había fotos de un viaje a la playa.\n",
-    L"En una foto sale un insecto de alas naranjas en una flor.\n",
+    L"En una foto salimos todos sonriendo junto al mar.\n",
     L"Mi mamá dice que ese día llovió en la tarde.\n",
     L"Guardé las fotos en un álbum nuevo.\n",
     L"Le pregunté a mi abuela quién tomó la foto.\n",
@@ -409,8 +409,9 @@ static const WCHAR *k_p8texto[8] = {
 };
 
 /* Puzzle 9 y 10 */
-#define CODIGO_TEXTO  L"Mensaje interceptado: 01011010\nEstá en binario.\n"
-#define RUIDO_TEXTO   L"Transmisión con interferencia:\nXMXUXRXCXIXEXLXAXGXOX\n"
+#define CODIGO_TEXTO  L"Mensaje interceptado: %ls\nEstá en binario.\n"
+#define RUIDO_TEXTO   L"Transmisión con interferencia:\n%ls\n"
+#define RUIDO_LETRA   L'X'                    /* las contraseñas del pool no tienen X */
 
 /* Puzzle 11: nombres feos de las 5 fotos */
 static const WCHAR *k_p11nombre[5] = {
@@ -419,17 +420,14 @@ static const WCHAR *k_p11nombre[5] = {
 #define P11_DESTINO  L"Viaje_%02d.bmp"
 
 /* Puzzle 12, 14 y 15 */
-#define P12_TEXTO     L"FANTASMA"
-#define RESCATE_TEXTO L"Contraseña: RESCATE\n"
+#define RESCATE_TEXTO L"Contraseña: %ls\n"
 #define DIARIO_TEXTO  L"Querido diario:\n\nHoy fue un día especial. En la escuela celebramos el día de pi y " \
                       L"llevamos pasteles redondos. Mi amiga Sofía ganó el concurso de memoria: recitó 40 " \
                       L"decimales sin equivocarse.\n\nEn la tarde llovió y nos quedamos jugando dominó.\n"
 
 /* Bonus */
 #define B1_HTML       L"<!DOCTYPE html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n<title>Página</title>\n" \
-                      L"</head>\n<body>\n<!-- Contraseña: ESPEJO -->\n<p>Aquí no hay nada.</p>\n</body>\n</html>\n"
-#define B2_TEXTO_A    L"GIRA"
-#define B2_TEXTO_B    L"SOL"
+                      L"</head>\n<body>\n<!-- Contraseña: %ls -->\n<p>Aquí no hay nada.</p>\n</body>\n</html>\n"
 #define B3_LINEA      L"Archivo de pesos.\n"
 #define B3_RELLENO    "Este archivo solo ocupa espacio. "
 
@@ -438,7 +436,37 @@ static const WCHAR *k_p11nombre[5] = {
 #define P16_LINEA2    L"el archivo más pesado"
 #define P16_CODIGO    L"Código: %ls\n"
 #define P16_RELLENO   "Registro de acceso a la boveda sin novedad. "
-#define P16_BITS      L"01100100"
+
+/* ---------- Pools: cada partida elige al azar (DESIGN.md §13) ----------
+   Frase final: exactamente 16 letras, sin "detective" ni "digital" (el título de la app). */
+static const WCHAR *k_frases[] = {
+    L"PISTAS ESCONDIDAS", L"INVESTIGADOR NATO", L"VERDADERO EXPERTO", L"CODIGO DESCIFRADO",
+    L"MISTERIO RESUELTO", L"GRAN INVESTIGADOR", L"CEREBRO BRILLANTE", L"LUPA Y COMPUTADORA",
+    L"ENIGMAS RESUELTOS", L"INTELIGENCIA PURA", L"TRABAJO IMPECABLE", L"PROBLEMA RESUELTO",
+    L"PENSAMIENTO AGUDO", L"AMO DEL EXPLORADOR",
+};
+static const WCHAR *k_numPalabras[] = { L"", L"una", L"dos", L"tres", L"cuatro" };
+
+/* Contraseñas de palabra: sin relación con los títulos, sin X (ruido), sin acentos ni Ñ.
+   El puzzle 8 usa una de 8 letras (una por archivo de Recuerdos). */
+static const WCHAR *k_palabras8[] = {
+    L"MARIPOSA", L"CANGREJO", L"ELEFANTE", L"PINGUINO", L"CARACOLA", L"GUITARRA", L"TROMPETA",
+    L"PARAGUAS", L"CAMALEON", L"LIMONADA", L"PALOMITA", L"CALABAZA", L"PIRAMIDE", L"CUADERNO",
+    L"ESTRELLA",
+};
+static const WCHAR *k_palabras[] = {
+    L"AGUACATE", L"BALLENA", L"BRUJULA", L"CACTUS", L"CANELA", L"CASTILLO", L"CEREZA", L"COMETA",
+    L"CORONA", L"DRAGON", L"GALLETA", L"GIRASOL", L"HAMACA", L"JIRAFA", L"LAGARTO", L"LECHUZA",
+    L"MAPACHE", L"PALETA", L"PANTERA", L"PELICANO", L"PIMIENTA", L"PIZARRA", L"PLATANO", L"RELAMPAGO",
+    L"SANDIA", L"SIRENA", L"TAMBOR", L"TOMATE", L"TUCAN", L"VAINILLA", L"VOLCAN", L"ZAFIRO",
+    L"MURCIELAGO", L"TORMENTA", L"TORTUGA", L"MANZANA", L"ARDILLA", L"CHOCOLATE", L"BICICLETA",
+    L"COCODRILO", L"ZANAHORIA", L"PALMERA", L"CANGURO", L"TIBURON", L"MAGNOLIA", L"TULIPAN",
+};
+
+/* Puzzle 15: día de la semana (GetDayOfWeek: 0 = domingo) */
+static const WCHAR *k_dias[7] = {
+    L"DOMINGO", L"LUNES", L"MARTES", L"MIÉRCOLES", L"JUEVES", L"VIERNES", L"SÁBADO",
+};
 
 /* Puzzle 14 cuando la Papelera no está disponible */
 static const WCHAR k_instr14b[] =

@@ -25,7 +25,7 @@ python fonts/convertir.py
 
 1. El alumno abre `DetectiveDigital.exe`, escribe su nombre y presiona **empezar**.
 2. La app crea su carpeta del caso en Documentos (`Caso_<nombre>_<código>`); el botón **abrir carpeta del caso** la abre en el Explorador.
-3. En cada puzzle lee la instrucción, investiga con Windows, escribe la contraseña y presiona **comprobar**. Las contraseñas no distinguen mayúsculas, acentos ni espacios.
+3. En cada puzzle lee la instrucción, investiga con Windows, escribe la contraseña y presiona **comprobar**. Las contraseñas no distinguen mayúsculas, acentos ni espacios, y cambian en cada partida (también la frase final), así que no sirve pasarse las respuestas entre alumnos.
 4. Si se atora, la **pista 1** se activa a los 5 minutos y la **pista 2** a los 10. El tiempo solo cuenta mientras el puzzle está abierto.
 5. Al terminar los 16 puzzles escribe la frase final. La pantalla de resultados muestra el tiempo, las pistas y los fallos de cada puzzle, y guarda `resultado_<nombre>.txt` en el Escritorio.
 6. Desde resultados puede hacer los **bonus** en cualquier orden.

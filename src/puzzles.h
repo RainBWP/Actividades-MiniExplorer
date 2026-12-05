@@ -11,6 +11,7 @@ void         Puzzle_ArmarTextos(int id);                     /* llena g.instr y 
 BOOL         Puzzle_TieneClave(int id);                      /* FALSE en el 11 (botón revisar) */
 
 void         Juego_NuevosDatos(Juego *j);                    /* datos aleatorios de una partida nueva */
+void         Juego_DatosV1(Datos *d);                        /* frase y contraseñas de partidas v1 */
 BOOL         Puzzle_Preparar(int id);                        /* crea lo que falte, arma textos y clave */
 BOOL         Puzzle_Comprobar(const WCHAR *texto);           /* compara con g.clave (normalizado) */
 void         Puzzle_ClaveMostrable(int id, WCHAR *out, size_t cap); /* para el maestro y DEV */

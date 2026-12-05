@@ -61,7 +61,8 @@ Convenciones:
 - `CASO` = `<Documentos>\Caso_<NOMBRE>_<4 hex aleatorios>` (Documentos vía SHGetKnownFolderPath(FOLDERID_Documents), puede estar en OneDrive).
 - Los archivos de cada puzzle se crean **al entrar a ese puzzle**, no todos al inicio. Al continuar una partida, si faltan archivos del puzzle actual, se regeneran.
 - Imágenes: siempre BMP 24 bits generadas con GDI (texto dibujado en un DIB y guardado a disco). Texto con NONANTIALIASED_QUALITY donde se indique.
-- "Letra" = letra que se gana al resolver. Las 16 letras en orden forman `DETECTIVEDIGITAL`.
+- "Letra" = letra que se gana al resolver. Las 16 letras forman la frase final.
+- Las contraseñas de palabra, los números de 7, 9, 15 y 16 y la frase final se eligen al azar en cada partida (ver §13, decisiones 25 a 28). Las que aparecen abajo son las de la versión 1 y siguen valiendo para partidas guardadas con ella.
 
 ### Acto 1 — Explorador y Bloc de notas
 
@@ -285,9 +286,9 @@ El diseño visual completo (colores, fuentes, tamaños, componentes, tema claro/
 **Puzzles**
 14. Instrucciones que faltaban: 9 ("…ese número escrito en decimal"), 10 ("quita el ruido…"), B1 y B2.
 15. Puzzle 11: un botón "revisar" en lugar del campo de contraseña. Revisa `Viaje_01.bmp` … `Viaje_05.bmp` por md5 y avisa del primer problema: extensión doble, foto equivocada, falta una o sobran fotos. Cada aviso cuenta como intento fallido.
-16. Puzzle 13: el proceso se lanza al abrir la app, está en un Job Object (muere con la app) y además vigila al proceso padre (variable `DD_PADRE`), así que su línea de comandos queda limpia: `"<exe>" --clave FARO`. Con el 13 en pantalla, si lo cierran se relanza en ≤ 5 s.
+16. Puzzle 13: el proceso se lanza al abrir la app, está en un Job Object (muere con la app) y además vigila al proceso padre (variable `DD_PADRE`), así que su línea de comandos queda limpia: `"<exe>" --clave <palabra>`. Se lanza al entrar a la partida (la palabra es de cada partida; si cambia de alumno, se cierra y se lanza otro). Con el 13 en pantalla, si lo cierran se relanza en ≤ 5 s.
 17. Puzzle 14 sin Papelera (red, disco no fijo o Papelera desactivada): se crea `Respaldo\rescate.txt` oculto y cambian la instrucción y las pistas. Al continuar, si `rescate.txt` no está, se da por hecho que sigue en la Papelera y no se regenera; si el alumno vació la Papelera, el maestro salta el puzzle. Para probarlo existe `-DPRUEBA_SIN_PAPELERA` (solo pruebas).
-18. Frase final: las 16 letras revueltas (nunca en el orden original) se guardan y no cambian al reabrir. Se muestran en fichas y la pantalla baja 26 px para que quepan. No tiene botón "abrir carpeta del caso".
+18. Frase final: las 16 letras revueltas (nunca en el orden de la frase) se guardan y no cambian al reabrir. Se muestran en fichas y la pantalla baja 26 px para que quepan. No tiene botón "abrir carpeta del caso".
 19. Los bonus no tienen letra ni "¿sabías que?"; al acertar dicen "bonus resuelto". Dentro de un bonus sin resolver hay un botón "volver a la lista" (el tiempo se conserva) para no quedar atrapado.
 
 **Tiempo y pistas**
@@ -298,3 +299,10 @@ El diseño visual completo (colores, fuentes, tamaños, componentes, tema claro/
 22. Pantallas nuevas: "partida guardada" dentro del inicio (continuar / empezar de nuevo), lista de bonus y resultados (tabla en dos columnas, celdas de bonus, ruta del resultado, "terminar y limpiar" → "salir").
 23. Modo maestro: el PIN se pide en un diálogo; la tabla es un ListView con los colores del tema (su encabezado queda con el estilo del sistema). "saltar" cierra el diálogo y muestra el bloque de acierto con la letra ("saltado"). "ver contraseña" en el 11 muestra qué nombre feo corresponde a cada `Viaje_0n.bmp`. "reiniciar alumno" pide confirmación, limpia, borra el avance y vuelve al inicio.
 24. El progreso lleva una suma CRC32 con sal. Si alguien lo edita a mano, se avisa y se ofrece empezar de nuevo.
+
+**Contraseñas al azar (versión 2)**
+25. Frase final al azar de una lista de 14 frases de exactamente 16 letras (`k_frases`), ninguna con "detective" ni "digital" (es el título de la app y estaba a la vista). Cada puzzle da una letra de la frase en orden revuelto, así que la libreta no la va deletreando. La instrucción de la meta dice cuántas palabras son; la pista 1 da la inicial de la primera palabra y la pista 2, la primera palabra.
+26. Contraseñas de palabra (1, 2, 3, 4, 6, 10, 12, 13, 14, B1 y B2) al azar de `k_palabras` (46 palabras), todas distintas en la partida y sin relación con los títulos de los puzzles (ya no hay ESPEJO en "espejo", FANTASMA en "fantasma", etc.), sin X (el ruido del 10) y sin acentos ni Ñ. El 8 usa una de 8 letras de `k_palabras8`. B2 usa una de 6 letras o más y la parte a la mitad.
+27. Respuestas numéricas al azar: año de la carta del 7 (1985-2005), número binario del 9 y del 16 (33-254, distintos) y año del diario del 15 (2012-2024; siempre 14 de marzo, día de pi, y la respuesta es el día de la semana que calcula Windows).
+28. Imágenes ocultas sin suavizado y con exactamente 2 colores que difieren en 1: el 12 con texto #FEFEFE sobre #FFFFFF, y las mitades de B2 con #010101 sobre #000000. A simple vista no se ven en ningún monitor; con la cubeta de Paint aparecen. Las pistas de B2 lo explican.
+29. Todo lo de 25 a 27 se guarda en el progreso (`version=2`: `frase`, `letras`, `meta`, `claves`, `nums`). Una partida guardada con la versión 1 sigue con sus contraseñas fijas de entonces (las de las secciones de puzzles) y al guardarse pasa a versión 2.

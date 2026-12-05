@@ -834,7 +834,7 @@ static void PintarPuzzle(HDC dc)
     TextoRicoAjustado(dc, g.instr, R(36, 176, 828, meta ? 60 : 92), ui.fInstr, ui.fInstrB, ui.fInstr22, ui.fInstr22B,
                       ui.fTexto, ui.fTextoB, FALSE, ui.t.texto, ui.t.fondo);
     if (meta) {                                 /* las 16 letras revueltas en fichas invertidas */
-        for (int i = 0; i < 16 && g.d.meta[i]; i++) {
+        for (int i = 0; i < NUM_PUZZLES && g.d.meta[i]; i++) {
             WCHAR l[2] = { g.d.meta[i], 0 };
             RECT r = R(36 + i * 52, 244, 46, 64);
             Caja(dc, r, ui.t.texto, ui.t.texto, 0);
